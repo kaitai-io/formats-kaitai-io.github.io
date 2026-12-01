@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html dir="ltr" lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Nix Archive (NAR) format spec for Kaitai Struct</title>
+  <meta name="keywords" content="kaitai,struct,binary,format,parsing,decoding,java,javascript,python,ruby,library,metadata">
+  <meta name="description" content="Kaitai Struct is a formal language for binary format specification that can be compiled into parser code">
+
+  <link rel="stylesheet" href="//kaitai.io/styles/bootstrap.min.css">
+  <link rel="stylesheet" href="//kaitai.io/styles/bootstrap-theme.min.css">
+  <link href='https://fonts.googleapis.com/css?family=Exo:400,700' rel='stylesheet' type='text/css'>
+  <link href='https://fonts.googleapis.com/css?family=Share+Tech+Mono' rel='stylesheet' type='text/css'>
+  <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
+
+  <link rel="stylesheet" href="//kaitai.io/styles/main.css" type="text/css">
+  <link rel="stylesheet" href="/pygments-default.css" type="text/css">
+  <style>
+.diagram-img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+}
+
+section.format {
+    padding: 30px 0;
+}
+
+section#format-meta, section#format-index-header {
+    background: #e3eef7;
+}
+
+section#format-diagram, section#format-index-footer {
+    background: #e9f8dd;
+}
+
+section#format-ksy, section#format-lang {
+    background: #d1eadd;
+}
+
+section#format-index .row {
+    padding-bottom: 10px;
+}
+
+  </style>
+</head>
+<body data-spy="scroll" data-target="#main-navbar" data-offset="100">
+
+    <nav class="navbar navbar-inverse navbar-fixed-top" id="main-navbar">
+        <div class="container">
+            <div class="navbar-header">
+                <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#main-navbar-collapse" aria-expanded="false">
+                    <span class="sr-only">Toggle navigation</span>
+                    <span class="icon-bar"></span>
+                    <span class="icon-bar"></span>
+                    <span class="icon-bar"></span>
+                </button>
+                <span class="navbar-brand">Kaitai Struct</span>
+            </div>
+            <div class="collapse navbar-collapse" id="main-navbar-collapse">
+                <ul class="nav navbar-nav">
+                    <li><a href="//kaitai.io/#what-is-it">What is it?</a></li>
+                    <li><a href="//kaitai.io/#quick-start">Quick Start</a></li>
+                    <li><a href="//kaitai.io/#download">Download</a></li>
+                    <li><a href="//kaitai.io/news/">News</a></li>
+                    <li class="active"><a href="//formats.kaitai.io/">Format Gallery</a></li>
+                </ul>
+                <ul class="nav navbar-nav navbar-right">
+                    <li><a href="https://ide.kaitai.io/">Try it &mdash; Web IDE</a></li>
+                    <li><a href="//doc.kaitai.io/">Documentation</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+<nav>
+    <div class="container">
+    <ol class="breadcrumb">
+        <li><a href="../">Format Gallery</a></li>
+        <li>Archive Files</li>
+        <li class="active">Nix Archive (NAR)</li>
+    </ol>
+    </div>
+</nav>
+
+<section id="format-meta" class="format">
+    <div class="container">
+        <h1>Nix Archive (NAR):
+            
+            format specification
+            
+        </h1>
+
+        <div class="row">
+            <div class="col-md-8">
+                <p><p>Nix Archive (NAR) is the archive format of the <a href="https://nixos.org/">Nix</a>
+package manager. A NAR contains a single file system object: a regular
+file, a symbolic link, or a directory with everything in it. Besides
+names, file contents and symlink targets, it only stores which regular
+files are executable. There are
+<a href="https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/doc/manual/source/command-ref/nix-store/dump.md?plain=1#L15-L19">no timestamps and no other permissions</a>.</p>
+<p>Unlike TAR or ZIP, the format is
+<a href="https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/doc/manual/source/command-ref/nix-store/dump.md?plain=1#L21-L27">canonical</a>:
+a given file system object always has the same NAR. For example,
+directory entries are always sorted by name. Nix identifies the contents
+of each store path by the SHA-256 hash of its NAR, and
+<a href="https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/doc/manual/source/protocols/binary-cache/index.md?plain=1#L8-L10">binary caches</a>
+serve store paths as NARs, usually compressed.
+<a href="https://codeberg.org/guix/guix/src/commit/ab6a9f84e783710335a29f6591f570e5e2df143c/guix/serialization.scm#L441-L446">GNU Guix</a>
+uses the same format.</p>
+<p>This Kaitai Struct implementation rejects the same NARs as Nix 2.36.0
+with the default settings on Linux, except that it accepts entry names
+that contain <code>/</code>.</p>
+<p>Older versions of Nix may accept more NARs. For example, Nix checks the
+order of directory entries only since version 2.25.0, and it limits the
+length of names and symlink targets and the nesting depth only since
+2.35.0. Some of these checks were also backported to patch releases of
+older versions.</p>
+</p>
+            </div>
+            <div class="col-md-4">
+                <div class="panel panel-info">
+                    
+                    
+                    <div class="panel-heading">
+                        <h3 class="panel-title">File extension</h3>
+                    </div>
+                    <div class="panel-body">
+                        nar
+                    </div>
+                    
+                    
+                    <div class="panel-heading">
+                        <h3 class="panel-title">KS implementation details</h3>
+                    </div>
+                    
+                    <div class="panel-body">
+                        License: <a href="https://spdx.org/licenses/MIT.html">MIT</a>
+                    </div>
+                    
+                    
+                    
+                    
+                    
+                    <div class="panel-heading">
+                        <h3 class="panel-title">References</h3>
+                    </div>
+                    <div class="panel-body">
+                        <ul>
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                            
+                        </ul>
+                    </div>
+                    
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-12">
+            <p>
+            This page hosts a formal specification of Nix Archive (NAR)
+            using <a href="//kaitai.io">Kaitai Struct</a>. This
+            specification can be automatically translated into a
+            variety of programming languages to get a parsing library.
+            </p>
+
+            <ul class="nav nav-pills">
+                
+                
+                <li class="active">
+                
+                <a href="index.html" title="Nix Archive (NAR) parsing Overview library">Overview</a></li>
+                
+                
+                <li>
+                
+                <a href="cpp_stl_11.html" title="Nix Archive (NAR) parsing C++11/STL library">C++11/STL</a></li>
+                
+                
+                <li>
+                
+                <a href="cpp_stl_98.html" title="Nix Archive (NAR) parsing C++98/STL library">C++98/STL</a></li>
+                
+                
+                <li>
+                
+                <a href="csharp.html" title="Nix Archive (NAR) parsing C# library">C#</a></li>
+                
+                
+                <li>
+                
+                <a href="go.html" title="Nix Archive (NAR) parsing Go library">Go</a></li>
+                
+                
+                <li>
+                
+                <a href="graphviz.html" title="Nix Archive (NAR) parsing Graphviz library">Graphviz</a></li>
+                
+                
+                <li>
+                
+                <a href="java.html" title="Nix Archive (NAR) parsing Java library">Java</a></li>
+                
+                
+                <li>
+                
+                <a href="java-write.html" title="Nix Archive (NAR) parsing Java (read-write) library">Java (read-write)</a></li>
+                
+                
+                <li>
+                
+                <a href="javascript.html" title="Nix Archive (NAR) parsing JavaScript library">JavaScript</a></li>
+                
+                
+                <li>
+                
+                <a href="lua.html" title="Nix Archive (NAR) parsing Lua library">Lua</a></li>
+                
+                
+                <li>
+                
+                <a href="perl.html" title="Nix Archive (NAR) parsing Perl library">Perl</a></li>
+                
+                
+                <li>
+                
+                <a href="php.html" title="Nix Archive (NAR) parsing PHP library">PHP</a></li>
+                
+                
+                <li>
+                
+                <a href="python.html" title="Nix Archive (NAR) parsing Python library">Python</a></li>
+                
+                
+                <li>
+                
+                <a href="python-write.html" title="Nix Archive (NAR) parsing Python (read-write) library">Python (read-write)</a></li>
+                
+                
+                <li>
+                
+                <a href="ruby.html" title="Nix Archive (NAR) parsing Ruby library">Ruby</a></li>
+                
+                
+                <li>
+                
+                <a href="rust.html" title="Nix Archive (NAR) parsing Rust library">Rust</a></li>
+                
+            </ul>
+            </div>
+        </div>
+    </div>
+</section>
+<section id="format-diagram" class="format">
+    <div class="container">
+        <h2>Block diagram</h2>
+        <a href="nix_nar.svg">
+            <img class="diagram-img" src="nix_nar.svg" />
+        </a>
+    </div>
+</section>
+
+<section id="format-ksy" class="format">
+    <div class="container">
+        <h2>Format specification in Kaitai Struct YAML</h2>
+
+        <div class="highlight"><pre><span></span><span class="nt">meta</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nix_nar</span>
+<span class="w">  </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Nix Archive (NAR)</span>
+<span class="w">  </span><span class="nt">file-extension</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nar</span>
+<span class="w">  </span><span class="nt">xref</span><span class="p">:</span>
+<span class="w">    </span><span class="c1"># Nix 2.36.0</span>
+<span class="w">    </span><span class="c1"># [sends](https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libstore/binary-cache-store.cc#L266-L271)</span>
+<span class="w">    </span><span class="c1"># this type for every NAR that it uploads to a binary cache, including</span>
+<span class="w">    </span><span class="c1"># [compressed](https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libstore/binary-cache-store.cc#L153-L155)</span>
+<span class="w">    </span><span class="c1"># ones, so a file of this type isn&#39;t necessarily a plain NAR.</span>
+<span class="w">    </span><span class="nt">mime</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">application/x-nix-nar</span>
+<span class="w">  </span><span class="nt">license</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">MIT</span>
+<span class="w">  </span><span class="nt">endian</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">le</span>
+<span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">  </span><span class="no">Nix Archive (NAR) is the archive format of the [Nix](https://nixos.org/)</span>
+<span class="w">  </span><span class="no">package manager. A NAR contains a single file system object: a regular</span>
+<span class="w">  </span><span class="no">file, a symbolic link, or a directory with everything in it. Besides</span>
+<span class="w">  </span><span class="no">names, file contents and symlink targets, it only stores which regular</span>
+<span class="w">  </span><span class="no">files are executable. There are</span>
+<span class="w">  </span><span class="no">[no timestamps and no other permissions](https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/doc/manual/source/command-ref/nix-store/dump.md?plain=1#L15-L19).</span>
+
+<span class="w">  </span><span class="no">Unlike TAR or ZIP, the format is</span>
+<span class="w">  </span><span class="no">[canonical](https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/doc/manual/source/command-ref/nix-store/dump.md?plain=1#L21-L27):</span>
+<span class="w">  </span><span class="no">a given file system object always has the same NAR. For example,</span>
+<span class="w">  </span><span class="no">directory entries are always sorted by name. Nix identifies the contents</span>
+<span class="w">  </span><span class="no">of each store path by the SHA-256 hash of its NAR, and</span>
+<span class="w">  </span><span class="no">[binary caches](https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/doc/manual/source/protocols/binary-cache/index.md?plain=1#L8-L10)</span>
+<span class="w">  </span><span class="no">serve store paths as NARs, usually compressed.</span>
+<span class="w">  </span><span class="no">[GNU Guix](https://codeberg.org/guix/guix/src/commit/ab6a9f84e783710335a29f6591f570e5e2df143c/guix/serialization.scm#L441-L446)</span>
+<span class="w">  </span><span class="no">uses the same format.</span>
+
+<span class="w">  </span><span class="no">This Kaitai Struct implementation rejects the same NARs as Nix 2.36.0</span>
+<span class="w">  </span><span class="no">with the default settings on Linux, except that it accepts entry names</span>
+<span class="w">  </span><span class="no">that contain `/`.</span>
+
+<span class="w">  </span><span class="no">Older versions of Nix may accept more NARs. For example, Nix checks the</span>
+<span class="w">  </span><span class="no">order of directory entries only since version 2.25.0, and it limits the</span>
+<span class="w">  </span><span class="no">length of names and symlink targets and the nesting depth only since</span>
+<span class="w">  </span><span class="no">2.35.0. Some of these checks were also backported to patch releases of</span>
+<span class="w">  </span><span class="no">older versions.</span>
+<span class="nt">doc-ref</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/doc/manual/source/protocols/nix-archive/index.md Git tag &quot;2.36.0&quot;</span>
+
+<span class="nt">seq</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">magic</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padded_str</span>
+<span class="w">    </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_.body == &#39;nix-archive-1&#39;</span>
+<span class="w">    </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Magic string, must be `nix-archive-1`.</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">root_node</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">node(0)</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">The root of the archive, which is always a single node.</span>
+
+<span class="nt">types</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">padded_str</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">      </span><span class="no">A string, prefixed with its length (u8le) and</span>
+<span class="w">      </span><span class="no">padded with null bytes to the next 8-byte boundary.</span>
+
+<span class="w">      </span><span class="no">Used for the tokens of the format, such as `nix-archive-1`, `(` and</span>
+<span class="w">      </span><span class="no">`type`. They are all ASCII.</span>
+<span class="w">    </span><span class="nt">-webide-representation</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;&quot;{body}&quot;&#39;</span>
+<span class="w">    </span><span class="nt">seq</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">len_body</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u8</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">body</span>
+<span class="w">        </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">len_body</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">str</span>
+<span class="w">        </span><span class="nt">encoding</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ASCII</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padding</span>
+<span class="w">        </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">(8 - (len_body % 8)) % 8</span>
+<span class="w">        </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">          </span><span class="c1"># https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libutil/serialise.cc#L586-L595 (Git tag &quot;2.36.0&quot;)</span>
+<span class="w">          </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;_.size</span><span class="nv"> </span><span class="s">!=</span><span class="nv"> </span><span class="s">0</span><span class="nv"> </span><span class="s">?</span><span class="nv"> </span><span class="s">_.max</span><span class="nv"> </span><span class="s">==</span><span class="nv"> </span><span class="s">0</span><span class="nv"> </span><span class="s">:</span><span class="nv"> </span><span class="s">true&#39;</span>
+
+<span class="w">  </span><span class="nt">padded_bytes</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">      </span><span class="no">A byte sequence, prefixed with its length (u8le) and</span>
+<span class="w">      </span><span class="no">padded with null bytes to the next 8-byte boundary.</span>
+
+<span class="w">      </span><span class="no">Used for entry names and symlink targets, which Nix handles as raw</span>
+<span class="w">      </span><span class="no">bytes, without decoding them as text.</span>
+<span class="w">    </span><span class="nt">-webide-representation</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;{body:str}&#39;</span>
+<span class="w">    </span><span class="nt">seq</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">len_body</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u8</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">body</span>
+<span class="w">        </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">len_body</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padding</span>
+<span class="w">        </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">(8 - (len_body % 8)) % 8</span>
+<span class="w">        </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">          </span><span class="c1"># https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libutil/serialise.cc#L586-L595 (Git tag &quot;2.36.0&quot;)</span>
+<span class="w">          </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;_.size</span><span class="nv"> </span><span class="s">!=</span><span class="nv"> </span><span class="s">0</span><span class="nv"> </span><span class="s">?</span><span class="nv"> </span><span class="s">_.max</span><span class="nv"> </span><span class="s">==</span><span class="nv"> </span><span class="s">0</span><span class="nv"> </span><span class="s">:</span><span class="nv"> </span><span class="s">true&#39;</span>
+
+<span class="w">  </span><span class="nt">node</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">A single file system node (regular file, directory, or symlink).</span>
+<span class="w">    </span><span class="nt">-webide-representation</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;{type_val}</span><span class="nv"> </span><span class="s">{body}&#39;</span>
+<span class="w">    </span><span class="nt">params</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">depth</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">s4</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Nesting depth of the node. The root node has depth 0.</span>
+<span class="w">    </span><span class="nt">seq</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<span class="w">        </span><span class="c1"># Checks the depth before any part of the node is read, like Nix does.</span>
+<span class="w">        </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">          </span><span class="c1"># Nix 2.35.0 added this limit (it was also backported to the 2.28</span>
+<span class="w">          </span><span class="c1"># to 2.34 branches):</span>
+<span class="w">          </span><span class="c1"># https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libutil/archive.cc#L176-L177 (Git tag &quot;2.36.0&quot;)</span>
+<span class="w">          </span><span class="c1"># https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libutil/include/nix/util/archive.hh#L18 (Git tag &quot;2.36.0&quot;)</span>
+<span class="w">          </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">depth &lt; 64</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">open_paren</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padded_str</span>
+<span class="w">        </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_.body == &#39;(&#39;</span>
+<span class="w">        </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Must be `(`, a token starting the node definition.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">type_key</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padded_str</span>
+<span class="w">        </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_.body == &#39;type&#39;</span>
+<span class="w">        </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Must be `type`.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">type_val</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padded_str</span>
+<span class="w">        </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">          </span><span class="c1"># https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libutil/archive.cc#L289 (Git tag &quot;2.36.0&quot;)</span>
+<span class="w">          </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">            </span><span class="no">_.body == &#39;regular&#39; or</span>
+<span class="w">            </span><span class="no">_.body == &#39;directory&#39; or</span>
+<span class="w">            </span><span class="no">_.body == &#39;symlink&#39;</span>
+<span class="w">        </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Type of the node (`regular`, `directory`, or `symlink`).</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">body</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">switch-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">type_val.body</span>
+<span class="w">          </span><span class="nt">cases</span><span class="p">:</span>
+<span class="w">            </span><span class="s">&quot;&#39;directory&#39;&quot;</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">type_directory</span>
+<span class="w">            </span><span class="s">&quot;&#39;regular&#39;&quot;</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">type_regular</span>
+<span class="w">            </span><span class="s">&quot;&#39;symlink&#39;&quot;</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">type_symlink</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">close_paren</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padded_str</span>
+<span class="w">        </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_.body == &#39;)&#39;</span>
+<span class="w">        </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+<span class="w">        </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">type_val.body != &#39;directory&#39;</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">Must be `)`, a token ending the node definition. A directory node</span>
+<span class="w">          </span><span class="no">has no `close_paren`: its `)` is read as the terminator at the end</span>
+<span class="w">          </span><span class="no">of `body.entries`.</span>
+
+<span class="w">  </span><span class="nt">type_directory</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">      </span><span class="no">A directory node, containing a list of entries. Entries must be</span>
+<span class="w">      </span><span class="no">ordered by their names. Each name must be greater than the previous</span>
+<span class="w">      </span><span class="no">one when compared lexicographically as arrays of unsigned bytes.</span>
+<span class="w">    </span><span class="nt">seq</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">entries</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dir_entry</span>
+<span class="w">        </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">          </span><span class="c1"># https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libutil/archive.cc#L249-L251 (Git tag &quot;2.36.0&quot;)</span>
+<span class="w">          </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">            </span><span class="no">_index != 0 and not _.is_terminator</span>
+<span class="w">              </span><span class="no">? _.body.name.body &gt; entries[_index - 1].body.name.body</span>
+<span class="w">              </span><span class="no">: true</span>
+<span class="w">        </span><span class="nt">-affected-by</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1275</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in Java and C#</span>
+<span class="w">        </span><span class="nt">repeat</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">until</span>
+<span class="w">        </span><span class="nt">repeat-until</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_.is_terminator</span>
+<span class="w">    </span><span class="nt">types</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">dir_entry</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">A single entry within a directory, or the terminator, i.e. the `)`</span>
+<span class="w">          </span><span class="no">token that ends the directory node.</span>
+<span class="w">        </span><span class="nt">-webide-representation</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;{body}&#39;</span>
+<span class="w">        </span><span class="nt">seq</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kind</span>
+<span class="w">            </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padded_str</span>
+<span class="w">            </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">              </span><span class="c1"># https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libutil/archive.cc#L235-L239 (Git tag &quot;2.36.0&quot;)</span>
+<span class="w">              </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_.body == &#39;entry&#39; or _.body == &#39;)&#39;</span>
+<span class="w">            </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+<span class="w">            </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Must be `entry` (for a child node) or `)` (for the terminator).</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">body</span>
+<span class="w">            </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dir_entry_body</span>
+<span class="w">            </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">not is_terminator</span>
+<span class="w">            </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">The entry itself. The terminator has no `body`.</span>
+<span class="w">        </span><span class="nt">instances</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">is_terminator</span><span class="p">:</span>
+<span class="w">            </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kind.body == &#39;)&#39;</span>
+<span class="w">      </span><span class="nt">dir_entry_body</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">-webide-representation</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;{name}:</span><span class="nv"> </span><span class="s">{node}&#39;</span>
+<span class="w">        </span><span class="nt">seq</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">open_paren</span>
+<span class="w">            </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padded_str</span>
+<span class="w">            </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">              </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_.body == &#39;(&#39;</span>
+<span class="w">            </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">name_key</span>
+<span class="w">            </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padded_str</span>
+<span class="w">            </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">              </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_.body == &#39;name&#39;</span>
+<span class="w">            </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">name</span>
+<span class="w">            </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padded_bytes</span>
+<span class="w">            </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">              </span><span class="c1"># https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libutil/archive.cc#L245-L248 (Git tag &quot;2.36.0&quot;)</span>
+<span class="w">              </span><span class="c1">#</span>
+<span class="w">              </span><span class="c1"># The 255-byte limit is new in Nix 2.35.0 (and backported to the</span>
+<span class="w">              </span><span class="c1"># 2.28 to 2.34 branches):</span>
+<span class="w">              </span><span class="c1"># https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libutil/archive.cc#L185 (Git tag &quot;2.36.0&quot;)</span>
+<span class="w">              </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">                </span><span class="no">_.body.size != 0 and</span>
+<span class="w">                </span><span class="no">_.body.size &lt;= 255 and</span>
+<span class="w">                </span><span class="no">_.body != [0x2e] and</span>
+<span class="w">                </span><span class="no">_.body != [0x2e, 0x2e] and</span>
+<span class="w">                </span><span class="no">_.body.min != 0</span>
+<span class="w">            </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+<span class="w">            </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">              </span><span class="no">Name of the entry, as raw bytes. Nix 2.36.0</span>
+<span class="w">              </span><span class="no">[doesn&#39;t decode names as text](https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libutil/archive.cc#L245-L248)</span>
+<span class="w">              </span><span class="no">either, and real NARs contain names that aren&#39;t valid UTF-8.</span>
+
+<span class="w">              </span><span class="no">The name must be 1 to 255 bytes long, must not be `.` or `..`, and</span>
+<span class="w">              </span><span class="no">must not contain a null byte. Nix also rejects names that contain</span>
+<span class="w">              </span><span class="no">`/`, but this Kaitai Struct implementation doesn&#39;t check that: as</span>
+<span class="w">              </span><span class="no">of KS 0.11, expressions can&#39;t search a byte array for a given</span>
+<span class="w">              </span><span class="no">byte. A null byte can be detected anyway: 0 is the smallest</span>
+<span class="w">              </span><span class="no">possible byte value, so a name contains a null byte exactly if its</span>
+<span class="w">              </span><span class="no">smallest byte is 0.</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">node_key</span>
+<span class="w">            </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padded_str</span>
+<span class="w">            </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">              </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_.body == &#39;node&#39;</span>
+<span class="w">            </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">node</span>
+<span class="w">            </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">node(_parent._parent._parent.depth + 1)</span>
+<span class="w">            </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">The child node.</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">close_paren</span>
+<span class="w">            </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padded_str</span>
+<span class="w">            </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">              </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_.body == &#39;)&#39;</span>
+<span class="w">            </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+
+<span class="w">  </span><span class="nt">type_regular</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">A regular file node.</span>
+<span class="w">    </span><span class="nt">-webide-representation</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;{file_data}&#39;</span>
+<span class="w">    </span><span class="nt">seq</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">first_key</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padded_str</span>
+<span class="w">        </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_.body == &#39;executable&#39; or _.body == &#39;contents&#39;</span>
+<span class="w">        </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Either `executable` or `contents`.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">executable_val</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padded_str</span>
+<span class="w">        </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_.body == &#39;&#39;</span>
+<span class="w">        </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+<span class="w">        </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">is_executable</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Must be empty.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">contents_key</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padded_str</span>
+<span class="w">        </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_.body == &#39;contents&#39;</span>
+<span class="w">        </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+<span class="w">        </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">is_executable</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">file_data</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">file_content</span>
+<span class="w">    </span><span class="nt">instances</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">is_executable</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">first_key.body == &#39;executable&#39;</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">True if the file has the `executable` attribute.</span>
+<span class="w">    </span><span class="nt">types</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">file_content</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">The contents of the file, prefixed with their length and padded</span>
+<span class="w">          </span><span class="no">with null bytes to the next 8-byte boundary.</span>
+<span class="w">        </span><span class="nt">-webide-representation</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;{len_contents:dec}</span><span class="nv"> </span><span class="s">bytes&#39;</span>
+<span class="w">        </span><span class="nt">seq</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">len_contents</span>
+<span class="w">            </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u8</span>
+<span class="w">          </span><span class="c1"># The `if` is always false, so this field reads nothing. Its only</span>
+<span class="w">          </span><span class="c1"># purpose is to evaluate `nar_offset` right before `contents`.</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<span class="w">            </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nar_offset &lt; 0</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">contents</span>
+<span class="w">            </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">len_contents</span>
+<span class="w">            </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">133</span><span class="w"> </span><span class="c1"># lazy parsing of `seq` fields</span>
+<span class="w">            </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">              </span><span class="no">This Kaitai Struct implementation keeps the contents of every</span>
+<span class="w">              </span><span class="no">file in memory, so parsing a NAR needs at least as much memory</span>
+<span class="w">              </span><span class="no">as all its files together.</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padding</span>
+<span class="w">            </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">(8 - (len_contents % 8)) % 8</span>
+<span class="w">            </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">              </span><span class="c1"># https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libutil/serialise.cc#L586-L595 (Git tag &quot;2.36.0&quot;)</span>
+<span class="w">              </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;_.size</span><span class="nv"> </span><span class="s">!=</span><span class="nv"> </span><span class="s">0</span><span class="nv"> </span><span class="s">?</span><span class="nv"> </span><span class="s">_.max</span><span class="nv"> </span><span class="s">==</span><span class="nv"> </span><span class="s">0</span><span class="nv"> </span><span class="s">:</span><span class="nv"> </span><span class="s">true&#39;</span>
+<span class="w">        </span><span class="nt">instances</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">nar_offset</span><span class="p">:</span>
+<span class="w">            </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_io.pos</span>
+<span class="w">            </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">              </span><span class="no">Offset of `contents` in the stream. It corresponds to</span>
+<span class="w">              </span><span class="no">[`narOffset`](https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libutil/include/nix/util/source-accessor.hh#L134-L138)</span>
+<span class="w">              </span><span class="no">in Nix.</span>
+
+<span class="w">  </span><span class="nt">type_symlink</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">A symbolic link node.</span>
+<span class="w">    </span><span class="nt">-webide-representation</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;-&gt;</span><span class="nv"> </span><span class="s">{target_val}&#39;</span>
+<span class="w">    </span><span class="nt">seq</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">target_key</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padded_str</span>
+<span class="w">        </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_.body == &#39;target&#39;</span>
+<span class="w">        </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Must be `target`.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">target_val</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padded_bytes</span>
+<span class="w">        </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">          </span><span class="c1"># Nix 2.35.0 added these checks (they were also backported to the</span>
+<span class="w">          </span><span class="c1"># 2.28 to 2.34 branches):</span>
+<span class="w">          </span><span class="c1"># https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libutil/archive.cc#L280-L282 (Git tag &quot;2.36.0&quot;)</span>
+<span class="w">          </span><span class="c1"># https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libutil/archive.cc#L186 (Git tag &quot;2.36.0&quot;)</span>
+<span class="w">          </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">            </span><span class="no">_.body.size != 0 and</span>
+<span class="w">            </span><span class="no">_.body.size &lt;= 4095 and</span>
+<span class="w">            </span><span class="no">_.body.min != 0</span>
+<span class="w">        </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1260</span><span class="w"> </span><span class="c1"># this `valid/expr` doesn&#39;t compile in C++11</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">The destination path of the symlink, as raw bytes. Nix 2.36.0</span>
+<span class="w">          </span><span class="no">[doesn&#39;t decode targets as text](https://github.com/NixOS/nix/blob/88907193c54fcd5184cf59d14b693188e2875168/src/libutil/archive.cc#L280-L282)</span>
+<span class="w">          </span><span class="no">either.</span>
+
+<span class="w">          </span><span class="no">The target must be 1 to 4095 bytes long and must not contain a null</span>
+<span class="w">          </span><span class="no">byte.</span>
+</pre></div>
+    </div>
+</section>
+
+    <footer id="main-footer">
+        <div class="container">
+            &copy; 2015&ndash;2026 Kaitai Project and <a href="https://github.com/kaitai-io/kaitai_struct_formats/graphs/contributors">format repo contributors</a>
+
+            <h3>Contacts</h3>
+
+            <div class="row">
+                <div class="col-sm-4">
+                    <i class="fa fa-fw fa-2x fa-github"></i> <a href="https://github.com/kaitai-io/kaitai_struct">GitHub</a>
+                </div>
+                <div class="col-sm-4">
+                    <i class="fa fa-fw fa-2x fa-twitter"></i> <a href="https://twitter.com/kaitai_io">@kaitai_io</a>
+                </div>
+                <div class="col-sm-4">
+                    Gitter: <a href="https://gitter.im/kaitai_struct/Lobby">kaitai_struct</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+  <script src="//kaitai.io/js/jquery-1.12.3.min.js"></script>
+  <script src="//kaitai.io/js/bootstrap.min.js"></script>
+</body>
+</html>
