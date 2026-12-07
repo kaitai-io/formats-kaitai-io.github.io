@@ -1,0 +1,134 @@
+digraph {
+	rankdir=LR;
+	node [shape=plaintext];
+	subgraph cluster__dfu {
+		label="Dfu";
+		graph[style=dotted];
+
+		dfu__seq [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+			<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+			<TR><TD PORT="dfuse_pos">0</TD><TD PORT="dfuse_size">...</TD><TD>Dfuse</TD><TD PORT="dfuse_type">dfuse</TD></TR>
+			<TR><TD COLSPAN="4" PORT="dfuse__if">if is_dfuse</TD></TR>
+			<TR><TD PORT="firmware_pos">...</TD><TD PORT="firmware_size">_io.size - len_suffix_at_end</TD><TD></TD><TD PORT="firmware_type">firmware</TD></TR>
+			<TR><TD COLSPAN="4" PORT="firmware__if">if !(is_dfuse)</TD></TR>
+			<TR><TD PORT="suffix_pos">...</TD><TD PORT="suffix_size">...</TD><TD>Suffix</TD><TD PORT="suffix_type">suffix</TD></TR>
+		</TABLE>>];
+		dfu__inst__bytes_lookahead [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+			<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+			<TR><TD PORT="bytes_lookahead_pos">0</TD><TD PORT="bytes_lookahead_size">5</TD><TD></TD><TD PORT="bytes_lookahead_type">bytes_lookahead</TD></TR>
+		</TABLE>>];
+		dfu__inst__is_dfuse [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+			<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
+			<TR><TD>is_dfuse</TD><TD>bytes_lookahead == [68, 102, 117, 83, 101].pack('C*')</TD></TR>
+		</TABLE>>];
+		dfu__inst__len_suffix_at_end [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+			<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+			<TR><TD PORT="len_suffix_at_end_pos">_io.size - 5</TD><TD PORT="len_suffix_at_end_size">1</TD><TD>u1</TD><TD PORT="len_suffix_at_end_type">len_suffix_at_end</TD></TR>
+			<TR><TD COLSPAN="4" PORT="len_suffix_at_end__valid">must be between 16 and _io.size</TD></TR>
+			<TR><TD COLSPAN="4" PORT="len_suffix_at_end__if">if !(is_dfuse)</TD></TR>
+		</TABLE>>];
+		subgraph cluster__dfuse {
+			label="Dfu::Dfuse";
+			graph[style=dotted];
+
+			dfuse__seq [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="magic_pos">0</TD><TD PORT="magic_size">5</TD><TD>44 66 75 53 65</TD><TD PORT="magic_type">magic</TD></TR>
+				<TR><TD PORT="version_pos">5</TD><TD PORT="version_size">1</TD><TD>u1</TD><TD PORT="version_type">version</TD></TR>
+				<TR><TD COLSPAN="4" PORT="version__valid">must be equal to 1</TD></TR>
+				<TR><TD PORT="len_file_pos">6</TD><TD PORT="len_file_size">4</TD><TD>u4le</TD><TD PORT="len_file_type">len_file</TD></TR>
+				<TR><TD PORT="num_targets_pos">10</TD><TD PORT="num_targets_size">1</TD><TD>u1</TD><TD PORT="num_targets_type">num_targets</TD></TR>
+				<TR><TD PORT="targets_pos">11</TD><TD PORT="targets_size">...</TD><TD>Target</TD><TD PORT="targets_type">targets</TD></TR>
+				<TR><TD COLSPAN="4" PORT="targets__repeat">repeat num_targets times</TD></TR>
+				<TR><TD PORT="_unnamed5_pos">...</TD><TD PORT="_unnamed5_size">0</TD><TD></TD><TD PORT="_unnamed5_type">_unnamed5</TD></TR>
+				<TR><TD COLSPAN="4" PORT="_unnamed5__valid">must satisfy  ((len_file == _io.pos) || (len_file == _io.pos + 16)) </TD></TR>
+			</TABLE>>];
+		}
+		subgraph cluster__element {
+			label="Dfu::Element";
+			graph[style=dotted];
+
+			element__seq [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="address_pos">0</TD><TD PORT="address_size">4</TD><TD>u4le</TD><TD PORT="address_type">address</TD></TR>
+				<TR><TD PORT="len_data_pos">4</TD><TD PORT="len_data_size">4</TD><TD>u4le</TD><TD PORT="len_data_type">len_data</TD></TR>
+				<TR><TD PORT="data_pos">8</TD><TD PORT="data_size">len_data</TD><TD></TD><TD PORT="data_type">data</TD></TR>
+			</TABLE>>];
+		}
+		subgraph cluster__suffix {
+			label="Dfu::Suffix";
+			graph[style=dotted];
+
+			suffix__seq [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="extra_pos">0</TD><TD PORT="extra_size">_parent.len_suffix_at_end - 16</TD><TD></TD><TD PORT="extra_type">extra</TD></TR>
+				<TR><TD COLSPAN="4" PORT="extra__if">if !(is_dfuse)</TD></TR>
+				<TR><TD PORT="firmware_version_pos">...</TD><TD PORT="firmware_version_size">2</TD><TD>u2le</TD><TD PORT="firmware_version_type">firmware_version</TD></TR>
+				<TR><TD PORT="product_id_pos">...</TD><TD PORT="product_id_size">2</TD><TD>u2le</TD><TD PORT="product_id_type">product_id</TD></TR>
+				<TR><TD PORT="vendor_id_pos">...</TD><TD PORT="vendor_id_size">2</TD><TD>u2le</TD><TD PORT="vendor_id_type">vendor_id</TD></TR>
+				<TR><TD PORT="dfu_version_pos">...</TD><TD PORT="dfu_version_size">2</TD><TD>u2le</TD><TD PORT="dfu_version_type">dfu_version</TD></TR>
+				<TR><TD COLSPAN="4" PORT="dfu_version__valid">must be equal to (is_dfuse ? 282 : 256)</TD></TR>
+				<TR><TD PORT="magic_pos">...</TD><TD PORT="magic_size">3</TD><TD>55 46 44</TD><TD PORT="magic_type">magic</TD></TR>
+				<TR><TD PORT="len_suffix_pos">...</TD><TD PORT="len_suffix_size">1</TD><TD>u1</TD><TD PORT="len_suffix_type">len_suffix</TD></TR>
+				<TR><TD COLSPAN="4" PORT="len_suffix__valid">must be equal to (is_dfuse ? 16 : _parent.len_suffix_at_end)</TD></TR>
+				<TR><TD PORT="crc32_pos">...</TD><TD PORT="crc32_size">4</TD><TD>u4le</TD><TD PORT="crc32_type">crc32</TD></TR>
+			</TABLE>>];
+		}
+		subgraph cluster__target {
+			label="Dfu::Target";
+			graph[style=dotted];
+
+			target__seq [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="magic_pos">0</TD><TD PORT="magic_size">6</TD><TD>54 61 72 67 65 74</TD><TD PORT="magic_type">magic</TD></TR>
+				<TR><TD PORT="alt_setting_pos">6</TD><TD PORT="alt_setting_size">1</TD><TD>u1</TD><TD PORT="alt_setting_type">alt_setting</TD></TR>
+				<TR><TD PORT="has_name_raw_pos">7</TD><TD PORT="has_name_raw_size">4</TD><TD>u4le</TD><TD PORT="has_name_raw_type">has_name_raw</TD></TR>
+				<TR><TD COLSPAN="4" PORT="has_name_raw__valid">must be any of 0, 1</TD></TR>
+				<TR><TD PORT="name_pos">11</TD><TD PORT="name_size">255</TD><TD>str(ASCII)</TD><TD PORT="name_type">name</TD></TR>
+				<TR><TD COLSPAN="4" PORT="name__if">if has_name</TD></TR>
+				<TR><TD PORT="unused_name_pos">266</TD><TD PORT="unused_name_size">255</TD><TD></TD><TD PORT="unused_name_type">unused_name</TD></TR>
+				<TR><TD COLSPAN="4" PORT="unused_name__if">if !(has_name)</TD></TR>
+				<TR><TD PORT="len_elements_pos">521</TD><TD PORT="len_elements_size">4</TD><TD>u4le</TD><TD PORT="len_elements_type">len_elements</TD></TR>
+				<TR><TD PORT="num_elements_pos">525</TD><TD PORT="num_elements_size">4</TD><TD>u4le</TD><TD PORT="num_elements_type">num_elements</TD></TR>
+				<TR><TD PORT="_unnamed7_pos">529</TD><TD PORT="_unnamed7_size">0</TD><TD></TD><TD PORT="_unnamed7_type">_unnamed7</TD></TR>
+				<TR><TD COLSPAN="4" PORT="_unnamed7__if">if ofs_elements &lt; 0</TD></TR>
+				<TR><TD PORT="elements_pos">529</TD><TD PORT="elements_size">...</TD><TD>Element</TD><TD PORT="elements_type">elements</TD></TR>
+				<TR><TD COLSPAN="4" PORT="elements__repeat">repeat num_elements times</TD></TR>
+				<TR><TD PORT="_unnamed9_pos">...</TD><TD PORT="_unnamed9_size">0</TD><TD></TD><TD PORT="_unnamed9_type">_unnamed9</TD></TR>
+				<TR><TD COLSPAN="4" PORT="_unnamed9__valid">must satisfy _io.pos - ofs_elements == len_elements</TD></TR>
+			</TABLE>>];
+			target__inst__has_name [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
+				<TR><TD>has_name</TD><TD>has_name_raw != 0</TD></TR>
+			</TABLE>>];
+			target__inst__ofs_elements [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
+				<TR><TD>ofs_elements</TD><TD>_io.pos</TD></TR>
+			</TABLE>>];
+		}
+	}
+	dfu__seq:dfuse_type -> dfuse__seq [style=bold];
+	dfu__inst__is_dfuse:is_dfuse_type -> dfu__seq:dfuse__if [color="#404040"];
+	dfu__inst__len_suffix_at_end:len_suffix_at_end_type -> dfu__seq:firmware_size [color="#404040"];
+	dfu__inst__is_dfuse:is_dfuse_type -> dfu__seq:firmware__if [color="#404040"];
+	dfu__seq:suffix_type -> suffix__seq [style=bold];
+	dfu__inst__bytes_lookahead:bytes_lookahead_type -> dfu__inst__is_dfuse [color="#404040"];
+	dfu__inst__is_dfuse:is_dfuse_type -> dfu__inst__len_suffix_at_end:len_suffix_at_end__if [color="#404040"];
+	dfuse__seq:targets_type -> target__seq [style=bold];
+	dfuse__seq:num_targets_type -> dfuse__seq:targets__repeat [color="#404040"];
+	dfuse__seq:len_file_type -> dfuse__seq:_unnamed5__valid [color="#404040"];
+	element__seq:len_data_type -> element__seq:data_size [color="#404040"];
+	dfu__inst__len_suffix_at_end:len_suffix_at_end_type -> suffix__seq:extra_size [color="#404040"];
+	suffix__params:is_dfuse_type -> suffix__seq:extra__if [color="#404040"];
+	suffix__params:is_dfuse_type -> suffix__seq:dfu_version__valid [color="#404040"];
+	suffix__params:is_dfuse_type -> suffix__seq:len_suffix__valid [color="#404040"];
+	dfu__inst__len_suffix_at_end:len_suffix_at_end_type -> suffix__seq:len_suffix__valid [color="#404040"];
+	target__inst__has_name:has_name_type -> target__seq:name__if [color="#404040"];
+	target__inst__has_name:has_name_type -> target__seq:unused_name__if [color="#404040"];
+	target__inst__ofs_elements:ofs_elements_type -> target__seq:_unnamed7__if [color="#404040"];
+	target__seq:elements_type -> element__seq [style=bold];
+	target__seq:num_elements_type -> target__seq:elements__repeat [color="#404040"];
+	target__inst__ofs_elements:ofs_elements_type -> target__seq:_unnamed9__valid [color="#404040"];
+	target__seq:len_elements_type -> target__seq:_unnamed9__valid [color="#404040"];
+	target__seq:has_name_raw_type -> target__inst__has_name [color="#404040"];
+}
