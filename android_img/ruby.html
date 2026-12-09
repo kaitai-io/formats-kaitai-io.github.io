@@ -95,7 +95,27 @@ section#format-index .row {
 
         <div class="row">
             <div class="col-md-8">
-                <p></p>
+                <p><p>An <strong>Android boot image</strong> contains the kernel and the ramdisk that the
+bootloader of an Android device loads, together with a header that describes
+them. Recovery images have the same format, and so do
+<a href="https://source.android.com/docs/core/architecture/partitions/generic-boot"><code>init_boot</code> images</a>,
+which devices launching with Android 13 or later use for the ramdisk.</p>
+<p>Header versions 0 to 2 have a configurable page size and optional parts, such
+as a second-stage bootloader or a device tree blob. Versions 3 and 4 use
+4096-byte pages and drop these optional parts. The device tree blob moved to a
+separate vendor boot image, which this Kaitai Struct implementation doesn't
+parse. Version 4 can declare a boot signature in the header.</p>
+<p>For versions 3 and 4, parsing ends where the parts declared in the header end,
+so the image can be carved out of a partition dump. Data appended after
+these parts isn't read, for example:</p>
+<ul>
+<li>the 16 KiB boot signature that Generic Kernel Image (GKI) certification
+<a href="https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/gki/certify_bootimg.py#79">appends</a>
+without declaring it in the header</li>
+<li>the footer that Android Verified Boot (AVB) adds at the end of the
+partition</li>
+</ul>
+</p>
             </div>
             <div class="col-md-4">
                 <div class="panel panel-info">
@@ -117,6 +137,10 @@ section#format-index .row {
                         License: <a href="https://spdx.org/licenses/CC0-1.0.html">CC0-1.0</a>
                     </div>
                     
+                    
+                    <div class="panel-body">
+                        Minimal Kaitai Struct required: 0.9
+                    </div>
                     
                     
                     
@@ -264,7 +288,7 @@ section#format-index .row {
 <p>After that, one can get various attributes from the structure by invoking getter methods like:</p>
 
 
-<div class="highlight"><pre><span></span><span class="n">data</span><span class="o">.</span><span class="n">base</span><span class="w"> </span><span class="c1"># =&gt; base loading address</span>
+<div class="highlight"><pre><span></span><span class="n">data</span><span class="o">.</span><span class="n">magic</span><span class="w"> </span><span class="c1"># =&gt; get magic</span>
 </pre></div>
 
     </div>
@@ -302,7 +326,29 @@ section#format-index .row {
 
 
 <span class="c1">##</span>
+<span class="c1"># An **Android boot image** contains the kernel and the ramdisk that the</span>
+<span class="c1"># bootloader of an Android device loads, together with a header that describes</span>
+<span class="c1"># them. Recovery images have the same format, and so do</span>
+<span class="c1"># [`init_boot` images](https://source.android.com/docs/core/architecture/partitions/generic-boot),</span>
+<span class="c1"># which devices launching with Android 13 or later use for the ramdisk.</span>
+<span class="c1"># </span>
+<span class="c1"># Header versions 0 to 2 have a configurable page size and optional parts, such</span>
+<span class="c1"># as a second-stage bootloader or a device tree blob. Versions 3 and 4 use</span>
+<span class="c1"># 4096-byte pages and drop these optional parts. The device tree blob moved to a</span>
+<span class="c1"># separate vendor boot image, which this Kaitai Struct implementation doesn&#39;t</span>
+<span class="c1"># parse. Version 4 can declare a boot signature in the header.</span>
+<span class="c1"># </span>
+<span class="c1"># For versions 3 and 4, parsing ends where the parts declared in the header end,</span>
+<span class="c1"># so the image can be carved out of a partition dump. Data appended after</span>
+<span class="c1"># these parts isn&#39;t read, for example:</span>
+<span class="c1"># </span>
+<span class="c1"># * the 16 KiB boot signature that Generic Kernel Image (GKI) certification</span>
+<span class="c1">#   [appends](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/gki/certify_bootimg.py#79)</span>
+<span class="c1">#   without declaring it in the header</span>
+<span class="c1"># * the footer that Android Verified Boot (AVB) adds at the end of the</span>
+<span class="c1">#   partition</span>
 <span class="c1"># @see https://source.android.com/docs/core/architecture/bootloader/boot-image-header Source</span>
+<span class="c1"># @see https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h Git tag &quot;android-17.0.0_r2&quot;</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">AndroidImg</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="no">Kaitai</span><span class="o">::</span><span class="no">Struct</span><span class="o">::</span><span class="no">Struct</span>
 <span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="nf">initialize</span><span class="p">(</span><span class="n">_io</span><span class="p">,</span><span class="w"> </span><span class="n">_parent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kp">nil</span><span class="p">,</span><span class="w"> </span><span class="n">_root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kp">nil</span><span class="p">)</span>
 <span class="w">    </span><span class="k">super</span><span class="p">(</span><span class="n">_io</span><span class="p">,</span><span class="w"> </span><span class="n">_parent</span><span class="p">,</span><span class="w"> </span><span class="n">_root</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">self</span><span class="p">)</span>
@@ -312,27 +358,251 @@ section#format-index .row {
 <span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="n">_read</span>
 <span class="w">    </span><span class="vi">@magic</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="mi">8</span><span class="p">)</span>
 <span class="w">    </span><span class="k">raise</span><span class="w"> </span><span class="no">Kaitai</span><span class="o">::</span><span class="no">Struct</span><span class="o">::</span><span class="no">ValidationNotEqualError</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="o">[</span><span class="mi">65</span><span class="p">,</span><span class="w"> </span><span class="mi">78</span><span class="p">,</span><span class="w"> </span><span class="mi">68</span><span class="p">,</span><span class="w"> </span><span class="mi">82</span><span class="p">,</span><span class="w"> </span><span class="mi">79</span><span class="p">,</span><span class="w"> </span><span class="mi">73</span><span class="p">,</span><span class="w"> </span><span class="mi">68</span><span class="p">,</span><span class="w"> </span><span class="mi">33</span><span class="o">].</span><span class="n">pack</span><span class="p">(</span><span class="s1">&#39;C*&#39;</span><span class="p">),</span><span class="w"> </span><span class="vi">@magic</span><span class="p">,</span><span class="w"> </span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;/seq/0&quot;</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="ow">not</span><span class="w"> </span><span class="vi">@magic</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="o">[</span><span class="mi">65</span><span class="p">,</span><span class="w"> </span><span class="mi">78</span><span class="p">,</span><span class="w"> </span><span class="mi">68</span><span class="p">,</span><span class="w"> </span><span class="mi">82</span><span class="p">,</span><span class="w"> </span><span class="mi">79</span><span class="p">,</span><span class="w"> </span><span class="mi">73</span><span class="p">,</span><span class="w"> </span><span class="mi">68</span><span class="p">,</span><span class="w"> </span><span class="mi">33</span><span class="o">].</span><span class="n">pack</span><span class="p">(</span><span class="s1">&#39;C*&#39;</span><span class="p">)</span>
-<span class="w">    </span><span class="vi">@kernel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">Load</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="nb">self</span><span class="p">,</span><span class="w"> </span><span class="vi">@_root</span><span class="p">)</span>
-<span class="w">    </span><span class="vi">@ramdisk</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">Load</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="nb">self</span><span class="p">,</span><span class="w"> </span><span class="vi">@_root</span><span class="p">)</span>
-<span class="w">    </span><span class="vi">@second</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">Load</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="nb">self</span><span class="p">,</span><span class="w"> </span><span class="vi">@_root</span><span class="p">)</span>
-<span class="w">    </span><span class="vi">@tags_load</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_u4le</span>
-<span class="w">    </span><span class="vi">@page_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_u4le</span>
-<span class="w">    </span><span class="vi">@header_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_u4le</span>
-<span class="w">    </span><span class="vi">@os_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">OsVersion</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="nb">self</span><span class="p">,</span><span class="w"> </span><span class="vi">@_root</span><span class="p">)</span>
-<span class="w">    </span><span class="vi">@name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="no">Kaitai</span><span class="o">::</span><span class="no">Struct</span><span class="o">::</span><span class="no">Stream</span><span class="o">::</span><span class="n">bytes_terminate</span><span class="p">(</span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="mi">16</span><span class="p">),</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="kp">false</span><span class="p">))</span><span class="o">.</span><span class="n">force_encoding</span><span class="p">(</span><span class="s2">&quot;ASCII&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s1">&#39;UTF-8&#39;</span><span class="p">)</span>
-<span class="w">    </span><span class="vi">@cmdline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="no">Kaitai</span><span class="o">::</span><span class="no">Struct</span><span class="o">::</span><span class="no">Stream</span><span class="o">::</span><span class="n">bytes_terminate</span><span class="p">(</span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="mi">512</span><span class="p">),</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="kp">false</span><span class="p">))</span><span class="o">.</span><span class="n">force_encoding</span><span class="p">(</span><span class="s2">&quot;ASCII&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s1">&#39;UTF-8&#39;</span><span class="p">)</span>
-<span class="w">    </span><span class="vi">@sha</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="mi">32</span><span class="p">)</span>
-<span class="w">    </span><span class="vi">@extra_cmdline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="no">Kaitai</span><span class="o">::</span><span class="no">Struct</span><span class="o">::</span><span class="no">Stream</span><span class="o">::</span><span class="n">bytes_terminate</span><span class="p">(</span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="mi">1024</span><span class="p">),</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="kp">false</span><span class="p">))</span><span class="o">.</span><span class="n">force_encoding</span><span class="p">(</span><span class="s2">&quot;ASCII&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s1">&#39;UTF-8&#39;</span><span class="p">)</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">header_version</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
-<span class="w">      </span><span class="vi">@recovery_dtbo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">SizeOffset</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="nb">self</span><span class="p">,</span><span class="w"> </span><span class="vi">@_root</span><span class="p">)</span>
-<span class="w">    </span><span class="k">end</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">header_version</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
-<span class="w">      </span><span class="vi">@boot_header_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_u4le</span>
-<span class="w">    </span><span class="k">end</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">header_version</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span>
-<span class="w">      </span><span class="vi">@dtb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">LoadLong</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="nb">self</span><span class="p">,</span><span class="w"> </span><span class="vi">@_root</span><span class="p">)</span>
+<span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="n">header_version</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">3</span>
+<span class="w">    </span><span class="k">when</span><span class="w"> </span><span class="kp">true</span>
+<span class="w">      </span><span class="vi">@body</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">BodyV0V1V2</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="nb">self</span><span class="p">,</span><span class="w"> </span><span class="vi">@_root</span><span class="p">)</span>
+<span class="w">    </span><span class="k">else</span>
+<span class="w">      </span><span class="vi">@body</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">BodyV3V4</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="nb">self</span><span class="p">,</span><span class="w"> </span><span class="vi">@_root</span><span class="p">)</span>
 <span class="w">    </span><span class="k">end</span>
 <span class="w">    </span><span class="nb">self</span>
+<span class="w">  </span><span class="k">end</span>
+<span class="w">  </span><span class="k">class</span><span class="w"> </span><span class="nc">BodyV0V1V2</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="no">Kaitai</span><span class="o">::</span><span class="no">Struct</span><span class="o">::</span><span class="no">Struct</span>
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">initialize</span><span class="p">(</span><span class="n">_io</span><span class="p">,</span><span class="w"> </span><span class="n">_parent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kp">nil</span><span class="p">,</span><span class="w"> </span><span class="n">_root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kp">nil</span><span class="p">)</span>
+<span class="w">      </span><span class="k">super</span><span class="p">(</span><span class="n">_io</span><span class="p">,</span><span class="w"> </span><span class="n">_parent</span><span class="p">,</span><span class="w"> </span><span class="n">_root</span><span class="p">)</span>
+<span class="w">      </span><span class="n">_read</span>
+<span class="w">    </span><span class="k">end</span>
+
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="n">_read</span>
+<span class="w">      </span><span class="vi">@kernel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">Load</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="nb">self</span><span class="p">,</span><span class="w"> </span><span class="vi">@_root</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@ramdisk</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">Load</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="nb">self</span><span class="p">,</span><span class="w"> </span><span class="vi">@_root</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@second</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">Load</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="nb">self</span><span class="p">,</span><span class="w"> </span><span class="vi">@_root</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@tags_load</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_u4le</span>
+<span class="w">      </span><span class="vi">@page_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_u4le</span>
+<span class="w">      </span><span class="vi">@header_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_u4le</span>
+<span class="w">      </span><span class="vi">@os_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">OsVersion</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="nb">self</span><span class="p">,</span><span class="w"> </span><span class="vi">@_root</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="no">Kaitai</span><span class="o">::</span><span class="no">Struct</span><span class="o">::</span><span class="no">Stream</span><span class="o">::</span><span class="n">bytes_terminate</span><span class="p">(</span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="mi">16</span><span class="p">),</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="kp">false</span><span class="p">))</span><span class="o">.</span><span class="n">force_encoding</span><span class="p">(</span><span class="s2">&quot;ASCII&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s1">&#39;UTF-8&#39;</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@cmdline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="no">Kaitai</span><span class="o">::</span><span class="no">Struct</span><span class="o">::</span><span class="no">Stream</span><span class="o">::</span><span class="n">bytes_terminate</span><span class="p">(</span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="mi">512</span><span class="p">),</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="kp">false</span><span class="p">))</span><span class="o">.</span><span class="n">force_encoding</span><span class="p">(</span><span class="s2">&quot;ASCII&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s1">&#39;UTF-8&#39;</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@sha</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="mi">32</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@extra_cmdline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="no">Kaitai</span><span class="o">::</span><span class="no">Struct</span><span class="o">::</span><span class="no">Stream</span><span class="o">::</span><span class="n">bytes_terminate</span><span class="p">(</span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="mi">1024</span><span class="p">),</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="kp">false</span><span class="p">))</span><span class="o">.</span><span class="n">force_encoding</span><span class="p">(</span><span class="s2">&quot;ASCII&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s1">&#39;UTF-8&#39;</span><span class="p">)</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="n">header_version</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
+<span class="w">        </span><span class="vi">@recovery_dtbo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">SizeOffset</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="nb">self</span><span class="p">,</span><span class="w"> </span><span class="vi">@_root</span><span class="p">)</span>
+<span class="w">      </span><span class="k">end</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="n">header_version</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
+<span class="w">        </span><span class="vi">@boot_header_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_u4le</span>
+<span class="w">      </span><span class="k">end</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="n">header_version</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">        </span><span class="vi">@dtb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">LoadLong</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="nb">self</span><span class="p">,</span><span class="w"> </span><span class="vi">@_root</span><span class="p">)</span>
+<span class="w">      </span><span class="k">end</span>
+<span class="w">      </span><span class="nb">self</span>
+<span class="w">    </span><span class="k">end</span>
+
+<span class="w">    </span><span class="c1">##</span>
+<span class="w">    </span><span class="c1"># base loading address</span>
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">base</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="vi">@base</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@base</span><span class="o">.</span><span class="n">nil?</span>
+<span class="w">      </span><span class="vi">@base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">kernel</span><span class="o">.</span><span class="n">addr</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">32768</span>
+<span class="w">      </span><span class="vi">@base</span>
+<span class="w">    </span><span class="k">end</span>
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">dtb_img</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="vi">@dtb_img</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@dtb_img</span><span class="o">.</span><span class="n">nil?</span>
+<span class="w">      </span><span class="k">if</span><span class="w">  </span><span class="p">((</span><span class="n">header_version</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="n">dtb</span><span class="o">.</span><span class="n">size</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">))</span><span class="w"> </span>
+<span class="w">        </span><span class="n">_pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">pos</span>
+<span class="w">        </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">((((((((</span><span class="n">page_size</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">kernel</span><span class="o">.</span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">ramdisk</span><span class="o">.</span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">second</span><span class="o">.</span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">recovery_dtbo</span><span class="o">.</span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span>
+<span class="w">        </span><span class="vi">@dtb_img</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="n">dtb</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
+<span class="w">        </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">_pos</span><span class="p">)</span>
+<span class="w">      </span><span class="k">end</span>
+<span class="w">      </span><span class="vi">@dtb_img</span>
+<span class="w">    </span><span class="k">end</span>
+
+<span class="w">    </span><span class="c1">##</span>
+<span class="w">    </span><span class="c1"># dtb offset from base</span>
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">dtb_offset</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="vi">@dtb_offset</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@dtb_offset</span><span class="o">.</span><span class="n">nil?</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="n">header_version</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">        </span><span class="vi">@dtb_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">dtb</span><span class="o">.</span><span class="n">addr</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">dtb</span><span class="o">.</span><span class="n">addr</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">      </span><span class="k">end</span>
+<span class="w">      </span><span class="vi">@dtb_offset</span>
+<span class="w">    </span><span class="k">end</span>
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">kernel_img</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="vi">@kernel_img</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@kernel_img</span><span class="o">.</span><span class="n">nil?</span>
+<span class="w">      </span><span class="n">_pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">pos</span>
+<span class="w">      </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">page_size</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@kernel_img</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="n">kernel</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">_pos</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@kernel_img</span>
+<span class="w">    </span><span class="k">end</span>
+
+<span class="w">    </span><span class="c1">##</span>
+<span class="w">    </span><span class="c1"># kernel offset from base</span>
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">kernel_offset</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="vi">@kernel_offset</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@kernel_offset</span><span class="o">.</span><span class="n">nil?</span>
+<span class="w">      </span><span class="vi">@kernel_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">kernel</span><span class="o">.</span><span class="n">addr</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">base</span>
+<span class="w">      </span><span class="vi">@kernel_offset</span>
+<span class="w">    </span><span class="k">end</span>
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">ramdisk_img</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="vi">@ramdisk_img</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@ramdisk_img</span><span class="o">.</span><span class="n">nil?</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="n">ramdisk</span><span class="o">.</span><span class="n">size</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
+<span class="w">        </span><span class="n">_pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">pos</span>
+<span class="w">        </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(((((</span><span class="n">page_size</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">kernel</span><span class="o">.</span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span>
+<span class="w">        </span><span class="vi">@ramdisk_img</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="n">ramdisk</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
+<span class="w">        </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">_pos</span><span class="p">)</span>
+<span class="w">      </span><span class="k">end</span>
+<span class="w">      </span><span class="vi">@ramdisk_img</span>
+<span class="w">    </span><span class="k">end</span>
+
+<span class="w">    </span><span class="c1">##</span>
+<span class="w">    </span><span class="c1"># ramdisk offset from base</span>
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">ramdisk_offset</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="vi">@ramdisk_offset</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@ramdisk_offset</span><span class="o">.</span><span class="n">nil?</span>
+<span class="w">      </span><span class="vi">@ramdisk_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">ramdisk</span><span class="o">.</span><span class="n">addr</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">ramdisk</span><span class="o">.</span><span class="n">addr</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@ramdisk_offset</span>
+<span class="w">    </span><span class="k">end</span>
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">recovery_dtbo_img</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="vi">@recovery_dtbo_img</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@recovery_dtbo_img</span><span class="o">.</span><span class="n">nil?</span>
+<span class="w">      </span><span class="k">if</span><span class="w">  </span><span class="p">((</span><span class="n">header_version</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="n">recovery_dtbo</span><span class="o">.</span><span class="n">size</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">))</span><span class="w"> </span>
+<span class="w">        </span><span class="n">_pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">pos</span>
+<span class="w">        </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">recovery_dtbo</span><span class="o">.</span><span class="n">offset</span><span class="p">)</span>
+<span class="w">        </span><span class="vi">@recovery_dtbo_img</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="n">recovery_dtbo</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
+<span class="w">        </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">_pos</span><span class="p">)</span>
+<span class="w">      </span><span class="k">end</span>
+<span class="w">      </span><span class="vi">@recovery_dtbo_img</span>
+<span class="w">    </span><span class="k">end</span>
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">second_img</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="vi">@second_img</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@second_img</span><span class="o">.</span><span class="n">nil?</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="n">second</span><span class="o">.</span><span class="n">size</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
+<span class="w">        </span><span class="n">_pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">pos</span>
+<span class="w">        </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">((((((</span><span class="n">page_size</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">kernel</span><span class="o">.</span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">ramdisk</span><span class="o">.</span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span>
+<span class="w">        </span><span class="vi">@second_img</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="n">second</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
+<span class="w">        </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">_pos</span><span class="p">)</span>
+<span class="w">      </span><span class="k">end</span>
+<span class="w">      </span><span class="vi">@second_img</span>
+<span class="w">    </span><span class="k">end</span>
+
+<span class="w">    </span><span class="c1">##</span>
+<span class="w">    </span><span class="c1"># 2nd bootloader offset from base</span>
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">second_offset</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="vi">@second_offset</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@second_offset</span><span class="o">.</span><span class="n">nil?</span>
+<span class="w">      </span><span class="vi">@second_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">second</span><span class="o">.</span><span class="n">addr</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">second</span><span class="o">.</span><span class="n">addr</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@second_offset</span>
+<span class="w">    </span><span class="k">end</span>
+
+<span class="w">    </span><span class="c1">##</span>
+<span class="w">    </span><span class="c1"># tags offset from base</span>
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">tags_offset</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="vi">@tags_offset</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@tags_offset</span><span class="o">.</span><span class="n">nil?</span>
+<span class="w">      </span><span class="vi">@tags_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tags_load</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">base</span>
+<span class="w">      </span><span class="vi">@tags_offset</span>
+<span class="w">    </span><span class="k">end</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:kernel</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:ramdisk</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:second</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:tags_load</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:page_size</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:header_version</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:os_version</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:name</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:cmdline</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:sha</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:extra_cmdline</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:recovery_dtbo</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:boot_header_size</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:dtb</span>
+<span class="w">  </span><span class="k">end</span>
+
+<span class="w">  </span><span class="c1">##</span>
+<span class="w">  </span><span class="c1"># @see https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#218 Git tag &quot;android-17.0.0_r2&quot;</span>
+<span class="w">  </span><span class="c1"># @see https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#324 Git tag &quot;android-17.0.0_r2&quot;</span>
+<span class="w">  </span><span class="k">class</span><span class="w"> </span><span class="nc">BodyV3V4</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="no">Kaitai</span><span class="o">::</span><span class="no">Struct</span><span class="o">::</span><span class="no">Struct</span>
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">initialize</span><span class="p">(</span><span class="n">_io</span><span class="p">,</span><span class="w"> </span><span class="n">_parent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kp">nil</span><span class="p">,</span><span class="w"> </span><span class="n">_root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kp">nil</span><span class="p">)</span>
+<span class="w">      </span><span class="k">super</span><span class="p">(</span><span class="n">_io</span><span class="p">,</span><span class="w"> </span><span class="n">_parent</span><span class="p">,</span><span class="w"> </span><span class="n">_root</span><span class="p">)</span>
+<span class="w">      </span><span class="n">_read</span>
+<span class="w">    </span><span class="k">end</span>
+
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="n">_read</span>
+<span class="w">      </span><span class="n">_io_header</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">substream</span><span class="p">(</span><span class="mi">4096</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">8</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@header</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">HeaderV3V4</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="n">_io_header</span><span class="p">,</span><span class="w"> </span><span class="nb">self</span><span class="p">,</span><span class="w"> </span><span class="vi">@_root</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@kernel_img</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="n">header</span><span class="o">.</span><span class="n">len_kernel</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@kernel_padding</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">((</span><span class="mi">4096</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">header</span><span class="o">.</span><span class="n">len_kernel</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">4096</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">4096</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@ramdisk_img</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="n">header</span><span class="o">.</span><span class="n">len_ramdisk</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@ramdisk_padding</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">((</span><span class="mi">4096</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">header</span><span class="o">.</span><span class="n">len_ramdisk</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">4096</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">4096</span><span class="p">)</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="n">header</span><span class="o">.</span><span class="n">header_version</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">3</span>
+<span class="w">        </span><span class="vi">@boot_signature</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="n">header</span><span class="o">.</span><span class="n">len_signature</span><span class="p">)</span>
+<span class="w">      </span><span class="k">end</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="n">header</span><span class="o">.</span><span class="n">header_version</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">3</span>
+<span class="w">        </span><span class="vi">@boot_signature_padding</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">((</span><span class="mi">4096</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">header</span><span class="o">.</span><span class="n">len_signature</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">4096</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">4096</span><span class="p">)</span>
+<span class="w">      </span><span class="k">end</span>
+<span class="w">      </span><span class="nb">self</span>
+<span class="w">    </span><span class="k">end</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:header</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:kernel_img</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:kernel_padding</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:ramdisk_img</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:ramdisk_padding</span>
+
+<span class="w">    </span><span class="c1">##</span>
+<span class="w">    </span><span class="c1"># Boot signature declared in the header.</span>
+<span class="w">    </span><span class="c1"># </span>
+<span class="w">    </span><span class="c1"># In GKI boot images signed with the</span>
+<span class="w">    </span><span class="c1"># [deprecated `--gki_signing_*` options](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#552)</span>
+<span class="w">    </span><span class="c1"># of `mkbootimg.py`, the boot signature is an AVB vbmeta image that</span>
+<span class="w">    </span><span class="c1"># [certifies](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#597)</span>
+<span class="w">    </span><span class="c1"># the header, the kernel and the ramdisk.</span>
+<span class="w">    </span><span class="c1"># </span>
+<span class="w">    </span><span class="c1"># The header is written and certified before the signature exists, so</span>
+<span class="w">    </span><span class="c1"># `mkbootimg.py` declares a</span>
+<span class="w">    </span><span class="c1"># [fixed size of 4096 bytes](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#138)</span>
+<span class="w">    </span><span class="c1"># and [fills the rest of the signature with zeros](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#609).</span>
+<span class="w">    </span><span class="c1"># </span>
+<span class="w">    </span><span class="c1"># `mkbootimg.py` from Android 12 declares these 4096 bytes in</span>
+<span class="w">    </span><span class="c1"># [every version 4 image](https://android.googlesource.com/platform/system/tools/mkbootimg/+/865de6aa00d3e8523e832747921fb86f387e1954/mkbootimg.py#129)</span>
+<span class="w">    </span><span class="c1"># and [writes only zeros](https://android.googlesource.com/platform/system/tools/mkbootimg/+/865de6aa00d3e8523e832747921fb86f387e1954/mkbootimg.py#580)</span>
+<span class="w">    </span><span class="c1"># if no signing key is given, e.g. in TWRP recovery images. Since</span>
+<span class="w">    </span><span class="c1"># Android 13, `mkbootimg.py`</span>
+<span class="w">    </span><span class="c1"># [declares no boot signature](https://android.googlesource.com/platform/system/tools/mkbootimg/+/6cb944b82c819b691bc21d8228e155f1db07a446/mkbootimg.py#136)</span>
+<span class="w">    </span><span class="c1"># in unsigned images.</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:boot_signature</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:boot_signature_padding</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:_raw_header</span>
+<span class="w">  </span><span class="k">end</span>
+
+<span class="w">  </span><span class="c1">##</span>
+<span class="w">  </span><span class="c1"># @see https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#263 Git tag &quot;android-17.0.0_r2&quot;</span>
+<span class="w">  </span><span class="c1"># @see https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#413 Git tag &quot;android-17.0.0_r2&quot;</span>
+<span class="w">  </span><span class="k">class</span><span class="w"> </span><span class="nc">HeaderV3V4</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="no">Kaitai</span><span class="o">::</span><span class="no">Struct</span><span class="o">::</span><span class="no">Struct</span>
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">initialize</span><span class="p">(</span><span class="n">_io</span><span class="p">,</span><span class="w"> </span><span class="n">_parent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kp">nil</span><span class="p">,</span><span class="w"> </span><span class="n">_root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kp">nil</span><span class="p">)</span>
+<span class="w">      </span><span class="k">super</span><span class="p">(</span><span class="n">_io</span><span class="p">,</span><span class="w"> </span><span class="n">_parent</span><span class="p">,</span><span class="w"> </span><span class="n">_root</span><span class="p">)</span>
+<span class="w">      </span><span class="n">_read</span>
+<span class="w">    </span><span class="k">end</span>
+
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="n">_read</span>
+<span class="w">      </span><span class="vi">@len_kernel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_u4le</span>
+<span class="w">      </span><span class="vi">@len_ramdisk</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_u4le</span>
+<span class="w">      </span><span class="vi">@os_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">OsVersion</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="nb">self</span><span class="p">,</span><span class="w"> </span><span class="vi">@_root</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@len_header</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_u4le</span>
+<span class="w">      </span><span class="vi">@reserved</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@header_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_u4le</span>
+<span class="w">      </span><span class="vi">@cmdline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="no">Kaitai</span><span class="o">::</span><span class="no">Struct</span><span class="o">::</span><span class="no">Stream</span><span class="o">::</span><span class="n">bytes_terminate</span><span class="p">(</span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="mi">1536</span><span class="p">),</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="kp">false</span><span class="p">))</span><span class="o">.</span><span class="n">force_encoding</span><span class="p">(</span><span class="s2">&quot;ASCII&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s1">&#39;UTF-8&#39;</span><span class="p">)</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="n">header_version</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">3</span>
+<span class="w">        </span><span class="vi">@len_signature</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_u4le</span>
+<span class="w">      </span><span class="k">end</span>
+<span class="w">      </span><span class="nb">self</span>
+<span class="w">    </span><span class="k">end</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:len_kernel</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:len_ramdisk</span>
+
+<span class="w">    </span><span class="c1">##</span>
+<span class="w">    </span><span class="c1"># OS version and security patch level, as in versions 0 to 2.</span>
+<span class="w">    </span><span class="c1"># </span>
+<span class="w">    </span><span class="c1"># GKI boot images from Android 13 on set `os_version` to zero, as</span>
+<span class="w">    </span><span class="c1"># [documented](https://source.android.com/docs/core/architecture/kernel/gki-android13-5_10-release-builds#boot-image-os-version-spl)</span>
+<span class="w">    </span><span class="c1"># for GKI releases. Device builds store the OS version and the security</span>
+<span class="w">    </span><span class="c1"># patch level in AVB properties instead.</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:os_version</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:len_header</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:reserved</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:header_version</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:cmdline</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:len_signature</span>
 <span class="w">  </span><span class="k">end</span>
 <span class="w">  </span><span class="k">class</span><span class="w"> </span><span class="nc">Load</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="no">Kaitai</span><span class="o">::</span><span class="no">Struct</span><span class="o">::</span><span class="no">Struct</span>
 <span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">initialize</span><span class="p">(</span><span class="n">_io</span><span class="p">,</span><span class="w"> </span><span class="n">_parent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kp">nil</span><span class="p">,</span><span class="w"> </span><span class="n">_root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kp">nil</span><span class="p">)</span>
@@ -413,119 +683,17 @@ section#format-index .row {
 <span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:size</span>
 <span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:offset</span>
 <span class="w">  </span><span class="k">end</span>
-
-<span class="w">  </span><span class="c1">##</span>
-<span class="w">  </span><span class="c1"># base loading address</span>
-<span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="nf">base</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="vi">@base</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@base</span><span class="o">.</span><span class="n">nil?</span>
-<span class="w">    </span><span class="vi">@base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">kernel</span><span class="o">.</span><span class="n">addr</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">32768</span>
-<span class="w">    </span><span class="vi">@base</span>
-<span class="w">  </span><span class="k">end</span>
-<span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="nf">dtb_img</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="vi">@dtb_img</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@dtb_img</span><span class="o">.</span><span class="n">nil?</span>
-<span class="w">    </span><span class="k">if</span><span class="w">  </span><span class="p">((</span><span class="n">header_version</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="n">dtb</span><span class="o">.</span><span class="n">size</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">))</span><span class="w"> </span>
-<span class="w">      </span><span class="n">_pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">pos</span>
-<span class="w">      </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">((((((((</span><span class="n">page_size</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">kernel</span><span class="o">.</span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">ramdisk</span><span class="o">.</span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">second</span><span class="o">.</span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">recovery_dtbo</span><span class="o">.</span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span>
-<span class="w">      </span><span class="vi">@dtb_img</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="n">dtb</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
-<span class="w">      </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">_pos</span><span class="p">)</span>
-<span class="w">    </span><span class="k">end</span>
-<span class="w">    </span><span class="vi">@dtb_img</span>
-<span class="w">  </span><span class="k">end</span>
-
-<span class="w">  </span><span class="c1">##</span>
-<span class="w">  </span><span class="c1"># dtb offset from base</span>
-<span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="nf">dtb_offset</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="vi">@dtb_offset</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@dtb_offset</span><span class="o">.</span><span class="n">nil?</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">header_version</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span>
-<span class="w">      </span><span class="vi">@dtb_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">dtb</span><span class="o">.</span><span class="n">addr</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">dtb</span><span class="o">.</span><span class="n">addr</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
-<span class="w">    </span><span class="k">end</span>
-<span class="w">    </span><span class="vi">@dtb_offset</span>
-<span class="w">  </span><span class="k">end</span>
-<span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="nf">kernel_img</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="vi">@kernel_img</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@kernel_img</span><span class="o">.</span><span class="n">nil?</span>
+<span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="nf">header_version</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="vi">@header_version</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@header_version</span><span class="o">.</span><span class="n">nil?</span>
 <span class="w">    </span><span class="n">_pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">pos</span>
-<span class="w">    </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">page_size</span><span class="p">)</span>
-<span class="w">    </span><span class="vi">@kernel_img</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="n">kernel</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
+<span class="w">    </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="mi">40</span><span class="p">)</span>
+<span class="w">    </span><span class="vi">@header_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_u4le</span>
+<span class="w">    </span><span class="k">raise</span><span class="w"> </span><span class="no">Kaitai</span><span class="o">::</span><span class="no">Struct</span><span class="o">::</span><span class="no">ValidationGreaterThanError</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="vi">@header_version</span><span class="p">,</span><span class="w"> </span><span class="vi">@_io</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;/instances/header_version&quot;</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="ow">not</span><span class="w"> </span><span class="vi">@header_version</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">4</span>
 <span class="w">    </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">_pos</span><span class="p">)</span>
-<span class="w">    </span><span class="vi">@kernel_img</span>
-<span class="w">  </span><span class="k">end</span>
-
-<span class="w">  </span><span class="c1">##</span>
-<span class="w">  </span><span class="c1"># kernel offset from base</span>
-<span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="nf">kernel_offset</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="vi">@kernel_offset</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@kernel_offset</span><span class="o">.</span><span class="n">nil?</span>
-<span class="w">    </span><span class="vi">@kernel_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">kernel</span><span class="o">.</span><span class="n">addr</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">base</span>
-<span class="w">    </span><span class="vi">@kernel_offset</span>
-<span class="w">  </span><span class="k">end</span>
-<span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="nf">ramdisk_img</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="vi">@ramdisk_img</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@ramdisk_img</span><span class="o">.</span><span class="n">nil?</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">ramdisk</span><span class="o">.</span><span class="n">size</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
-<span class="w">      </span><span class="n">_pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">pos</span>
-<span class="w">      </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(((((</span><span class="n">page_size</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">kernel</span><span class="o">.</span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span>
-<span class="w">      </span><span class="vi">@ramdisk_img</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="n">ramdisk</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
-<span class="w">      </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">_pos</span><span class="p">)</span>
-<span class="w">    </span><span class="k">end</span>
-<span class="w">    </span><span class="vi">@ramdisk_img</span>
-<span class="w">  </span><span class="k">end</span>
-
-<span class="w">  </span><span class="c1">##</span>
-<span class="w">  </span><span class="c1"># ramdisk offset from base</span>
-<span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="nf">ramdisk_offset</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="vi">@ramdisk_offset</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@ramdisk_offset</span><span class="o">.</span><span class="n">nil?</span>
-<span class="w">    </span><span class="vi">@ramdisk_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">ramdisk</span><span class="o">.</span><span class="n">addr</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">ramdisk</span><span class="o">.</span><span class="n">addr</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
-<span class="w">    </span><span class="vi">@ramdisk_offset</span>
-<span class="w">  </span><span class="k">end</span>
-<span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="nf">recovery_dtbo_img</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="vi">@recovery_dtbo_img</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@recovery_dtbo_img</span><span class="o">.</span><span class="n">nil?</span>
-<span class="w">    </span><span class="k">if</span><span class="w">  </span><span class="p">((</span><span class="n">header_version</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="n">recovery_dtbo</span><span class="o">.</span><span class="n">size</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">))</span><span class="w"> </span>
-<span class="w">      </span><span class="n">_pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">pos</span>
-<span class="w">      </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">recovery_dtbo</span><span class="o">.</span><span class="n">offset</span><span class="p">)</span>
-<span class="w">      </span><span class="vi">@recovery_dtbo_img</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="n">recovery_dtbo</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
-<span class="w">      </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">_pos</span><span class="p">)</span>
-<span class="w">    </span><span class="k">end</span>
-<span class="w">    </span><span class="vi">@recovery_dtbo_img</span>
-<span class="w">  </span><span class="k">end</span>
-<span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="nf">second_img</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="vi">@second_img</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@second_img</span><span class="o">.</span><span class="n">nil?</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">second</span><span class="o">.</span><span class="n">size</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
-<span class="w">      </span><span class="n">_pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">pos</span>
-<span class="w">      </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">((((((</span><span class="n">page_size</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">kernel</span><span class="o">.</span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">ramdisk</span><span class="o">.</span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span>
-<span class="w">      </span><span class="vi">@second_img</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(</span><span class="n">second</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
-<span class="w">      </span><span class="vi">@_io</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="n">_pos</span><span class="p">)</span>
-<span class="w">    </span><span class="k">end</span>
-<span class="w">    </span><span class="vi">@second_img</span>
-<span class="w">  </span><span class="k">end</span>
-
-<span class="w">  </span><span class="c1">##</span>
-<span class="w">  </span><span class="c1"># 2nd bootloader offset from base</span>
-<span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="nf">second_offset</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="vi">@second_offset</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@second_offset</span><span class="o">.</span><span class="n">nil?</span>
-<span class="w">    </span><span class="vi">@second_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">second</span><span class="o">.</span><span class="n">addr</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">second</span><span class="o">.</span><span class="n">addr</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
-<span class="w">    </span><span class="vi">@second_offset</span>
-<span class="w">  </span><span class="k">end</span>
-
-<span class="w">  </span><span class="c1">##</span>
-<span class="w">  </span><span class="c1"># tags offset from base</span>
-<span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="nf">tags_offset</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="vi">@tags_offset</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@tags_offset</span><span class="o">.</span><span class="n">nil?</span>
-<span class="w">    </span><span class="vi">@tags_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tags_load</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">base</span>
-<span class="w">    </span><span class="vi">@tags_offset</span>
+<span class="w">    </span><span class="vi">@header_version</span>
 <span class="w">  </span><span class="k">end</span>
 <span class="w">  </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:magic</span>
-<span class="w">  </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:kernel</span>
-<span class="w">  </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:ramdisk</span>
-<span class="w">  </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:second</span>
-<span class="w">  </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:tags_load</span>
-<span class="w">  </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:page_size</span>
-<span class="w">  </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:header_version</span>
-<span class="w">  </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:os_version</span>
-<span class="w">  </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:name</span>
-<span class="w">  </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:cmdline</span>
-<span class="w">  </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:sha</span>
-<span class="w">  </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:extra_cmdline</span>
-<span class="w">  </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:recovery_dtbo</span>
-<span class="w">  </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:boot_header_size</span>
-<span class="w">  </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:dtb</span>
+<span class="w">  </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:body</span>
 <span class="k">end</span>
 </pre></div>
 

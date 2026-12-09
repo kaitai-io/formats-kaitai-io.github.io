@@ -36,6 +36,65 @@ sub _read {
     my ($self) = @_;
 
     $self->{magic} = $self->{_io}->read_bytes(8);
+    my $_on = $self->header_version() < 3;
+    if ($_on == 1) {
+        $self->{body} = AndroidImg::BodyV0V1V2->new($self->{_io}, $self, $self->{_root});
+    }
+    else {
+        $self->{body} = AndroidImg::BodyV3V4->new($self->{_io}, $self, $self->{_root});
+    }
+}
+
+sub header_version {
+    my ($self) = @_;
+    return $self->{header_version} if ($self->{header_version});
+    my $_pos = $self->{_io}->pos();
+    $self->{_io}->seek(40);
+    $self->{header_version} = $self->{_io}->read_u4le();
+    $self->{_io}->seek($_pos);
+    return $self->{header_version};
+}
+
+sub magic {
+    my ($self) = @_;
+    return $self->{magic};
+}
+
+sub body {
+    my ($self) = @_;
+    return $self->{body};
+}
+
+########################################################################
+package AndroidImg::BodyV0V1V2;
+
+our @ISA = 'IO::KaitaiStruct::Struct';
+
+sub from_file {
+    my ($class, $filename) = @_;
+    my $fd;
+
+    open($fd, '<', $filename) or return undef;
+    binmode($fd);
+    return new($class, IO::KaitaiStruct::Stream->new($fd));
+}
+
+sub new {
+    my ($class, $_io, $_parent, $_root) = @_;
+    my $self = IO::KaitaiStruct::Struct->new($_io);
+
+    bless $self, $class;
+    $self->{_parent} = $_parent;
+    $self->{_root} = $_root;
+
+    $self->_read();
+
+    return $self;
+}
+
+sub _read {
+    my ($self) = @_;
+
     $self->{kernel} = AndroidImg::Load->new($self->{_io}, $self, $self->{_root});
     $self->{ramdisk} = AndroidImg::Load->new($self->{_io}, $self, $self->{_root});
     $self->{second} = AndroidImg::Load->new($self->{_io}, $self, $self->{_root});
@@ -160,11 +219,6 @@ sub tags_offset {
     return $self->{tags_offset};
 }
 
-sub magic {
-    my ($self) = @_;
-    return $self->{magic};
-}
-
 sub kernel {
     my ($self) = @_;
     return $self->{kernel};
@@ -233,6 +287,173 @@ sub boot_header_size {
 sub dtb {
     my ($self) = @_;
     return $self->{dtb};
+}
+
+########################################################################
+package AndroidImg::BodyV3V4;
+
+our @ISA = 'IO::KaitaiStruct::Struct';
+
+sub from_file {
+    my ($class, $filename) = @_;
+    my $fd;
+
+    open($fd, '<', $filename) or return undef;
+    binmode($fd);
+    return new($class, IO::KaitaiStruct::Stream->new($fd));
+}
+
+sub new {
+    my ($class, $_io, $_parent, $_root) = @_;
+    my $self = IO::KaitaiStruct::Struct->new($_io);
+
+    bless $self, $class;
+    $self->{_parent} = $_parent;
+    $self->{_root} = $_root;
+
+    $self->_read();
+
+    return $self;
+}
+
+sub _read {
+    my ($self) = @_;
+
+    $self->{_raw_header} = $self->{_io}->read_bytes(4096 - 8);
+    my $io__raw_header = IO::KaitaiStruct::Stream->new($self->{_raw_header});
+    $self->{header} = AndroidImg::HeaderV3V4->new($io__raw_header, $self, $self->{_root});
+    $self->{kernel_img} = $self->{_io}->read_bytes($self->header()->len_kernel());
+    $self->{kernel_padding} = $self->{_io}->read_bytes((4096 - $self->header()->len_kernel() % 4096) % 4096);
+    $self->{ramdisk_img} = $self->{_io}->read_bytes($self->header()->len_ramdisk());
+    $self->{ramdisk_padding} = $self->{_io}->read_bytes((4096 - $self->header()->len_ramdisk() % 4096) % 4096);
+    if ($self->header()->header_version() > 3) {
+        $self->{boot_signature} = $self->{_io}->read_bytes($self->header()->len_signature());
+    }
+    if ($self->header()->header_version() > 3) {
+        $self->{boot_signature_padding} = $self->{_io}->read_bytes((4096 - $self->header()->len_signature() % 4096) % 4096);
+    }
+}
+
+sub header {
+    my ($self) = @_;
+    return $self->{header};
+}
+
+sub kernel_img {
+    my ($self) = @_;
+    return $self->{kernel_img};
+}
+
+sub kernel_padding {
+    my ($self) = @_;
+    return $self->{kernel_padding};
+}
+
+sub ramdisk_img {
+    my ($self) = @_;
+    return $self->{ramdisk_img};
+}
+
+sub ramdisk_padding {
+    my ($self) = @_;
+    return $self->{ramdisk_padding};
+}
+
+sub boot_signature {
+    my ($self) = @_;
+    return $self->{boot_signature};
+}
+
+sub boot_signature_padding {
+    my ($self) = @_;
+    return $self->{boot_signature_padding};
+}
+
+sub _raw_header {
+    my ($self) = @_;
+    return $self->{_raw_header};
+}
+
+########################################################################
+package AndroidImg::HeaderV3V4;
+
+our @ISA = 'IO::KaitaiStruct::Struct';
+
+sub from_file {
+    my ($class, $filename) = @_;
+    my $fd;
+
+    open($fd, '<', $filename) or return undef;
+    binmode($fd);
+    return new($class, IO::KaitaiStruct::Stream->new($fd));
+}
+
+sub new {
+    my ($class, $_io, $_parent, $_root) = @_;
+    my $self = IO::KaitaiStruct::Struct->new($_io);
+
+    bless $self, $class;
+    $self->{_parent} = $_parent;
+    $self->{_root} = $_root;
+
+    $self->_read();
+
+    return $self;
+}
+
+sub _read {
+    my ($self) = @_;
+
+    $self->{len_kernel} = $self->{_io}->read_u4le();
+    $self->{len_ramdisk} = $self->{_io}->read_u4le();
+    $self->{os_version} = AndroidImg::OsVersion->new($self->{_io}, $self, $self->{_root});
+    $self->{len_header} = $self->{_io}->read_u4le();
+    $self->{reserved} = $self->{_io}->read_bytes(16);
+    $self->{header_version} = $self->{_io}->read_u4le();
+    $self->{cmdline} = Encode::decode("ASCII", IO::KaitaiStruct::Stream::bytes_terminate($self->{_io}->read_bytes(1536), 0, 0));
+    if ($self->header_version() > 3) {
+        $self->{len_signature} = $self->{_io}->read_u4le();
+    }
+}
+
+sub len_kernel {
+    my ($self) = @_;
+    return $self->{len_kernel};
+}
+
+sub len_ramdisk {
+    my ($self) = @_;
+    return $self->{len_ramdisk};
+}
+
+sub os_version {
+    my ($self) = @_;
+    return $self->{os_version};
+}
+
+sub len_header {
+    my ($self) = @_;
+    return $self->{len_header};
+}
+
+sub reserved {
+    my ($self) = @_;
+    return $self->{reserved};
+}
+
+sub header_version {
+    my ($self) = @_;
+    return $self->{header_version};
+}
+
+sub cmdline {
+    my ($self) = @_;
+    return $self->{cmdline};
+}
+
+sub len_signature {
+    my ($self) = @_;
+    return $self->{len_signature};
 }
 
 ########################################################################

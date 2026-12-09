@@ -8,72 +8,125 @@ digraph {
 		android_img__seq [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
 			<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
 			<TR><TD PORT="magic_pos">0</TD><TD PORT="magic_size">8</TD><TD>41 4E 44 52 4F 49 44 21</TD><TD PORT="magic_type">magic</TD></TR>
-			<TR><TD PORT="kernel_pos">8</TD><TD PORT="kernel_size">8</TD><TD>Load</TD><TD PORT="kernel_type">kernel</TD></TR>
-			<TR><TD PORT="ramdisk_pos">16</TD><TD PORT="ramdisk_size">8</TD><TD>Load</TD><TD PORT="ramdisk_type">ramdisk</TD></TR>
-			<TR><TD PORT="second_pos">24</TD><TD PORT="second_size">8</TD><TD>Load</TD><TD PORT="second_type">second</TD></TR>
-			<TR><TD PORT="tags_load_pos">32</TD><TD PORT="tags_load_size">4</TD><TD>u4le</TD><TD PORT="tags_load_type">tags_load</TD></TR>
-			<TR><TD PORT="page_size_pos">36</TD><TD PORT="page_size_size">4</TD><TD>u4le</TD><TD PORT="page_size_type">page_size</TD></TR>
+			<TR><TD PORT="body_pos">8</TD><TD PORT="body_size">...</TD><TD>switch (header_version &lt; 3)</TD><TD PORT="body_type">body</TD></TR>
+		</TABLE>>];
+		android_img__inst__header_version [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+			<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
 			<TR><TD PORT="header_version_pos">40</TD><TD PORT="header_version_size">4</TD><TD>u4le</TD><TD PORT="header_version_type">header_version</TD></TR>
-			<TR><TD PORT="os_version_pos">44</TD><TD PORT="os_version_size">4</TD><TD>OsVersion</TD><TD PORT="os_version_type">os_version</TD></TR>
-			<TR><TD PORT="name_pos">48</TD><TD PORT="name_size">16</TD><TD>str(ASCII)</TD><TD PORT="name_type">name</TD></TR>
-			<TR><TD PORT="cmdline_pos">64</TD><TD PORT="cmdline_size">512</TD><TD>str(ASCII)</TD><TD PORT="cmdline_type">cmdline</TD></TR>
-			<TR><TD PORT="sha_pos">576</TD><TD PORT="sha_size">32</TD><TD></TD><TD PORT="sha_type">sha</TD></TR>
-			<TR><TD PORT="extra_cmdline_pos">608</TD><TD PORT="extra_cmdline_size">1024</TD><TD>str(ASCII)</TD><TD PORT="extra_cmdline_type">extra_cmdline</TD></TR>
-			<TR><TD PORT="recovery_dtbo_pos">1632</TD><TD PORT="recovery_dtbo_size">12</TD><TD>SizeOffset</TD><TD PORT="recovery_dtbo_type">recovery_dtbo</TD></TR>
-			<TR><TD COLSPAN="4" PORT="recovery_dtbo__if">if header_version &gt; 0</TD></TR>
-			<TR><TD PORT="boot_header_size_pos">1644</TD><TD PORT="boot_header_size_size">4</TD><TD>u4le</TD><TD PORT="boot_header_size_type">boot_header_size</TD></TR>
-			<TR><TD COLSPAN="4" PORT="boot_header_size__if">if header_version &gt; 0</TD></TR>
-			<TR><TD PORT="dtb_pos">1648</TD><TD PORT="dtb_size">12</TD><TD>LoadLong</TD><TD PORT="dtb_type">dtb</TD></TR>
-			<TR><TD COLSPAN="4" PORT="dtb__if">if header_version &gt; 1</TD></TR>
+			<TR><TD COLSPAN="4" PORT="header_version__valid">must be at most 4</TD></TR>
 		</TABLE>>];
-		android_img__inst__base [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
-			<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
-			<TR><TD>base</TD><TD>kernel.addr - 32768</TD></TR>
-		</TABLE>>];
-		android_img__inst__dtb_img [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
-			<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
-			<TR><TD PORT="dtb_img_pos">(((((((page_size + kernel.size) + ramdisk.size) + second.size) + recovery_dtbo.size) + page_size) - 1) / page_size) * page_size</TD><TD PORT="dtb_img_size">dtb.size</TD><TD></TD><TD PORT="dtb_img_type">dtb_img</TD></TR>
-			<TR><TD COLSPAN="4" PORT="dtb_img__if">if  ((header_version &gt; 1) &amp;&amp; (dtb.size &gt; 0)) </TD></TR>
-		</TABLE>>];
-		android_img__inst__dtb_offset [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
-			<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
-			<TR><TD>dtb_offset</TD><TD>(dtb.addr &gt; 0 ? dtb.addr - base : 0)</TD></TR>
-		</TABLE>>];
-		android_img__inst__kernel_img [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
-			<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
-			<TR><TD PORT="kernel_img_pos">page_size</TD><TD PORT="kernel_img_size">kernel.size</TD><TD></TD><TD PORT="kernel_img_type">kernel_img</TD></TR>
-		</TABLE>>];
-		android_img__inst__kernel_offset [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
-			<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
-			<TR><TD>kernel_offset</TD><TD>kernel.addr - base</TD></TR>
-		</TABLE>>];
-		android_img__inst__ramdisk_img [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
-			<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
-			<TR><TD PORT="ramdisk_img_pos">((((page_size + kernel.size) + page_size) - 1) / page_size) * page_size</TD><TD PORT="ramdisk_img_size">ramdisk.size</TD><TD></TD><TD PORT="ramdisk_img_type">ramdisk_img</TD></TR>
-			<TR><TD COLSPAN="4" PORT="ramdisk_img__if">if ramdisk.size &gt; 0</TD></TR>
-		</TABLE>>];
-		android_img__inst__ramdisk_offset [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
-			<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
-			<TR><TD>ramdisk_offset</TD><TD>(ramdisk.addr &gt; 0 ? ramdisk.addr - base : 0)</TD></TR>
-		</TABLE>>];
-		android_img__inst__recovery_dtbo_img [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
-			<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
-			<TR><TD PORT="recovery_dtbo_img_pos">recovery_dtbo.offset</TD><TD PORT="recovery_dtbo_img_size">recovery_dtbo.size</TD><TD></TD><TD PORT="recovery_dtbo_img_type">recovery_dtbo_img</TD></TR>
-			<TR><TD COLSPAN="4" PORT="recovery_dtbo_img__if">if  ((header_version &gt; 0) &amp;&amp; (recovery_dtbo.size &gt; 0)) </TD></TR>
-		</TABLE>>];
-		android_img__inst__second_img [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
-			<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
-			<TR><TD PORT="second_img_pos">(((((page_size + kernel.size) + ramdisk.size) + page_size) - 1) / page_size) * page_size</TD><TD PORT="second_img_size">second.size</TD><TD></TD><TD PORT="second_img_type">second_img</TD></TR>
-			<TR><TD COLSPAN="4" PORT="second_img__if">if second.size &gt; 0</TD></TR>
-		</TABLE>>];
-		android_img__inst__second_offset [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
-			<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
-			<TR><TD>second_offset</TD><TD>(second.addr &gt; 0 ? second.addr - base : 0)</TD></TR>
-		</TABLE>>];
-		android_img__inst__tags_offset [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
-			<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
-			<TR><TD>tags_offset</TD><TD>tags_load - base</TD></TR>
-		</TABLE>>];
+android_img__seq_body_switch [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+	<TR><TD BGCOLOR="#F0F2E4">case</TD><TD BGCOLOR="#F0F2E4">type</TD></TR>
+	<TR><TD>true</TD><TD PORT="case0">BodyV0V1V2</TD></TR>
+	<TR><TD>_</TD><TD PORT="case1">BodyV3V4</TD></TR>
+</TABLE>>];
+		subgraph cluster__body_v0_v1_v2 {
+			label="AndroidImg::BodyV0V1V2";
+			graph[style=dotted];
+
+			body_v0_v1_v2__seq [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="kernel_pos">0</TD><TD PORT="kernel_size">8</TD><TD>Load</TD><TD PORT="kernel_type">kernel</TD></TR>
+				<TR><TD PORT="ramdisk_pos">8</TD><TD PORT="ramdisk_size">8</TD><TD>Load</TD><TD PORT="ramdisk_type">ramdisk</TD></TR>
+				<TR><TD PORT="second_pos">16</TD><TD PORT="second_size">8</TD><TD>Load</TD><TD PORT="second_type">second</TD></TR>
+				<TR><TD PORT="tags_load_pos">24</TD><TD PORT="tags_load_size">4</TD><TD>u4le</TD><TD PORT="tags_load_type">tags_load</TD></TR>
+				<TR><TD PORT="page_size_pos">28</TD><TD PORT="page_size_size">4</TD><TD>u4le</TD><TD PORT="page_size_type">page_size</TD></TR>
+				<TR><TD PORT="header_version_pos">32</TD><TD PORT="header_version_size">4</TD><TD>u4le</TD><TD PORT="header_version_type">header_version</TD></TR>
+				<TR><TD PORT="os_version_pos">36</TD><TD PORT="os_version_size">4</TD><TD>OsVersion</TD><TD PORT="os_version_type">os_version</TD></TR>
+				<TR><TD PORT="name_pos">40</TD><TD PORT="name_size">16</TD><TD>str(ASCII)</TD><TD PORT="name_type">name</TD></TR>
+				<TR><TD PORT="cmdline_pos">56</TD><TD PORT="cmdline_size">512</TD><TD>str(ASCII)</TD><TD PORT="cmdline_type">cmdline</TD></TR>
+				<TR><TD PORT="sha_pos">568</TD><TD PORT="sha_size">32</TD><TD></TD><TD PORT="sha_type">sha</TD></TR>
+				<TR><TD PORT="extra_cmdline_pos">600</TD><TD PORT="extra_cmdline_size">1024</TD><TD>str(ASCII)</TD><TD PORT="extra_cmdline_type">extra_cmdline</TD></TR>
+				<TR><TD PORT="recovery_dtbo_pos">1624</TD><TD PORT="recovery_dtbo_size">12</TD><TD>SizeOffset</TD><TD PORT="recovery_dtbo_type">recovery_dtbo</TD></TR>
+				<TR><TD COLSPAN="4" PORT="recovery_dtbo__if">if header_version &gt; 0</TD></TR>
+				<TR><TD PORT="boot_header_size_pos">1636</TD><TD PORT="boot_header_size_size">4</TD><TD>u4le</TD><TD PORT="boot_header_size_type">boot_header_size</TD></TR>
+				<TR><TD COLSPAN="4" PORT="boot_header_size__if">if header_version &gt; 0</TD></TR>
+				<TR><TD PORT="dtb_pos">1640</TD><TD PORT="dtb_size">12</TD><TD>LoadLong</TD><TD PORT="dtb_type">dtb</TD></TR>
+				<TR><TD COLSPAN="4" PORT="dtb__if">if header_version &gt; 1</TD></TR>
+			</TABLE>>];
+			body_v0_v1_v2__inst__base [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
+				<TR><TD>base</TD><TD>kernel.addr - 32768</TD></TR>
+			</TABLE>>];
+			body_v0_v1_v2__inst__dtb_img [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="dtb_img_pos">(((((((page_size + kernel.size) + ramdisk.size) + second.size) + recovery_dtbo.size) + page_size) - 1) / page_size) * page_size</TD><TD PORT="dtb_img_size">dtb.size</TD><TD></TD><TD PORT="dtb_img_type">dtb_img</TD></TR>
+				<TR><TD COLSPAN="4" PORT="dtb_img__if">if  ((header_version &gt; 1) &amp;&amp; (dtb.size &gt; 0)) </TD></TR>
+			</TABLE>>];
+			body_v0_v1_v2__inst__dtb_offset [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
+				<TR><TD>dtb_offset</TD><TD>(dtb.addr &gt; 0 ? dtb.addr - base : 0)</TD></TR>
+			</TABLE>>];
+			body_v0_v1_v2__inst__kernel_img [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="kernel_img_pos">page_size</TD><TD PORT="kernel_img_size">kernel.size</TD><TD></TD><TD PORT="kernel_img_type">kernel_img</TD></TR>
+			</TABLE>>];
+			body_v0_v1_v2__inst__kernel_offset [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
+				<TR><TD>kernel_offset</TD><TD>kernel.addr - base</TD></TR>
+			</TABLE>>];
+			body_v0_v1_v2__inst__ramdisk_img [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="ramdisk_img_pos">((((page_size + kernel.size) + page_size) - 1) / page_size) * page_size</TD><TD PORT="ramdisk_img_size">ramdisk.size</TD><TD></TD><TD PORT="ramdisk_img_type">ramdisk_img</TD></TR>
+				<TR><TD COLSPAN="4" PORT="ramdisk_img__if">if ramdisk.size &gt; 0</TD></TR>
+			</TABLE>>];
+			body_v0_v1_v2__inst__ramdisk_offset [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
+				<TR><TD>ramdisk_offset</TD><TD>(ramdisk.addr &gt; 0 ? ramdisk.addr - base : 0)</TD></TR>
+			</TABLE>>];
+			body_v0_v1_v2__inst__recovery_dtbo_img [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="recovery_dtbo_img_pos">recovery_dtbo.offset</TD><TD PORT="recovery_dtbo_img_size">recovery_dtbo.size</TD><TD></TD><TD PORT="recovery_dtbo_img_type">recovery_dtbo_img</TD></TR>
+				<TR><TD COLSPAN="4" PORT="recovery_dtbo_img__if">if  ((header_version &gt; 0) &amp;&amp; (recovery_dtbo.size &gt; 0)) </TD></TR>
+			</TABLE>>];
+			body_v0_v1_v2__inst__second_img [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="second_img_pos">(((((page_size + kernel.size) + ramdisk.size) + page_size) - 1) / page_size) * page_size</TD><TD PORT="second_img_size">second.size</TD><TD></TD><TD PORT="second_img_type">second_img</TD></TR>
+				<TR><TD COLSPAN="4" PORT="second_img__if">if second.size &gt; 0</TD></TR>
+			</TABLE>>];
+			body_v0_v1_v2__inst__second_offset [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
+				<TR><TD>second_offset</TD><TD>(second.addr &gt; 0 ? second.addr - base : 0)</TD></TR>
+			</TABLE>>];
+			body_v0_v1_v2__inst__tags_offset [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
+				<TR><TD>tags_offset</TD><TD>tags_load - base</TD></TR>
+			</TABLE>>];
+		}
+		subgraph cluster__body_v3_v4 {
+			label="AndroidImg::BodyV3V4";
+			graph[style=dotted];
+
+			body_v3_v4__seq [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="header_pos">0</TD><TD PORT="header_size">4096 - 8</TD><TD>HeaderV3V4</TD><TD PORT="header_type">header</TD></TR>
+				<TR><TD PORT="kernel_img_pos">...</TD><TD PORT="kernel_img_size">header.len_kernel</TD><TD></TD><TD PORT="kernel_img_type">kernel_img</TD></TR>
+				<TR><TD PORT="kernel_padding_pos">...</TD><TD PORT="kernel_padding_size">(4096 - header.len_kernel % 4096) % 4096</TD><TD></TD><TD PORT="kernel_padding_type">kernel_padding</TD></TR>
+				<TR><TD PORT="ramdisk_img_pos">...</TD><TD PORT="ramdisk_img_size">header.len_ramdisk</TD><TD></TD><TD PORT="ramdisk_img_type">ramdisk_img</TD></TR>
+				<TR><TD PORT="ramdisk_padding_pos">...</TD><TD PORT="ramdisk_padding_size">(4096 - header.len_ramdisk % 4096) % 4096</TD><TD></TD><TD PORT="ramdisk_padding_type">ramdisk_padding</TD></TR>
+				<TR><TD PORT="boot_signature_pos">...</TD><TD PORT="boot_signature_size">header.len_signature</TD><TD></TD><TD PORT="boot_signature_type">boot_signature</TD></TR>
+				<TR><TD COLSPAN="4" PORT="boot_signature__if">if header.header_version &gt; 3</TD></TR>
+				<TR><TD PORT="boot_signature_padding_pos">...</TD><TD PORT="boot_signature_padding_size">(4096 - header.len_signature % 4096) % 4096</TD><TD></TD><TD PORT="boot_signature_padding_type">boot_signature_padding</TD></TR>
+				<TR><TD COLSPAN="4" PORT="boot_signature_padding__if">if header.header_version &gt; 3</TD></TR>
+			</TABLE>>];
+		}
+		subgraph cluster__header_v3_v4 {
+			label="AndroidImg::HeaderV3V4";
+			graph[style=dotted];
+
+			header_v3_v4__seq [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="len_kernel_pos">0</TD><TD PORT="len_kernel_size">4</TD><TD>u4le</TD><TD PORT="len_kernel_type">len_kernel</TD></TR>
+				<TR><TD PORT="len_ramdisk_pos">4</TD><TD PORT="len_ramdisk_size">4</TD><TD>u4le</TD><TD PORT="len_ramdisk_type">len_ramdisk</TD></TR>
+				<TR><TD PORT="os_version_pos">8</TD><TD PORT="os_version_size">4</TD><TD>OsVersion</TD><TD PORT="os_version_type">os_version</TD></TR>
+				<TR><TD PORT="len_header_pos">12</TD><TD PORT="len_header_size">4</TD><TD>u4le</TD><TD PORT="len_header_type">len_header</TD></TR>
+				<TR><TD PORT="reserved_pos">16</TD><TD PORT="reserved_size">16</TD><TD></TD><TD PORT="reserved_type">reserved</TD></TR>
+				<TR><TD PORT="header_version_pos">32</TD><TD PORT="header_version_size">4</TD><TD>u4le</TD><TD PORT="header_version_type">header_version</TD></TR>
+				<TR><TD PORT="cmdline_pos">36</TD><TD PORT="cmdline_size">1536</TD><TD>str(ASCII)</TD><TD PORT="cmdline_type">cmdline</TD></TR>
+				<TR><TD PORT="len_signature_pos">1572</TD><TD PORT="len_signature_size">4</TD><TD>u4le</TD><TD PORT="len_signature_type">len_signature</TD></TR>
+				<TR><TD COLSPAN="4" PORT="len_signature__if">if header_version &gt; 3</TD></TR>
+			</TABLE>>];
+		}
 		subgraph cluster__load {
 			label="AndroidImg::Load";
 			graph[style=dotted];
@@ -134,46 +187,62 @@ digraph {
 			</TABLE>>];
 		}
 	}
-	android_img__seq:kernel_type -> load__seq [style=bold];
-	android_img__seq:ramdisk_type -> load__seq [style=bold];
-	android_img__seq:second_type -> load__seq [style=bold];
-	android_img__seq:os_version_type -> os_version__seq [style=bold];
-	android_img__seq:recovery_dtbo_type -> size_offset__seq [style=bold];
-	android_img__seq:header_version_type -> android_img__seq:recovery_dtbo__if [color="#404040"];
-	android_img__seq:header_version_type -> android_img__seq:boot_header_size__if [color="#404040"];
-	android_img__seq:dtb_type -> load_long__seq [style=bold];
-	android_img__seq:header_version_type -> android_img__seq:dtb__if [color="#404040"];
-	load__seq:addr_type -> android_img__inst__base [color="#404040"];
-	android_img__seq:page_size_type -> android_img__inst__dtb_img:dtb_img_pos [color="#404040"];
-	load__seq:size_type -> android_img__inst__dtb_img:dtb_img_pos [color="#404040"];
-	size_offset__seq:size_type -> android_img__inst__dtb_img:dtb_img_pos [color="#404040"];
-	load_long__seq:size_type -> android_img__inst__dtb_img:dtb_img_size [color="#404040"];
-	android_img__seq:header_version_type -> android_img__inst__dtb_img:dtb_img__if [color="#404040"];
-	load_long__seq:size_type -> android_img__inst__dtb_img:dtb_img__if [color="#404040"];
-	load_long__seq:addr_type -> android_img__inst__dtb_offset [color="#404040"];
-	android_img__inst__base:base_type -> android_img__inst__dtb_offset [color="#404040"];
-	android_img__seq:page_size_type -> android_img__inst__kernel_img:kernel_img_pos [color="#404040"];
-	load__seq:size_type -> android_img__inst__kernel_img:kernel_img_size [color="#404040"];
-	load__seq:addr_type -> android_img__inst__kernel_offset [color="#404040"];
-	android_img__inst__base:base_type -> android_img__inst__kernel_offset [color="#404040"];
-	android_img__seq:page_size_type -> android_img__inst__ramdisk_img:ramdisk_img_pos [color="#404040"];
-	load__seq:size_type -> android_img__inst__ramdisk_img:ramdisk_img_pos [color="#404040"];
-	load__seq:size_type -> android_img__inst__ramdisk_img:ramdisk_img_size [color="#404040"];
-	load__seq:size_type -> android_img__inst__ramdisk_img:ramdisk_img__if [color="#404040"];
-	load__seq:addr_type -> android_img__inst__ramdisk_offset [color="#404040"];
-	android_img__inst__base:base_type -> android_img__inst__ramdisk_offset [color="#404040"];
-	size_offset__seq:offset_type -> android_img__inst__recovery_dtbo_img:recovery_dtbo_img_pos [color="#404040"];
-	size_offset__seq:size_type -> android_img__inst__recovery_dtbo_img:recovery_dtbo_img_size [color="#404040"];
-	android_img__seq:header_version_type -> android_img__inst__recovery_dtbo_img:recovery_dtbo_img__if [color="#404040"];
-	size_offset__seq:size_type -> android_img__inst__recovery_dtbo_img:recovery_dtbo_img__if [color="#404040"];
-	android_img__seq:page_size_type -> android_img__inst__second_img:second_img_pos [color="#404040"];
-	load__seq:size_type -> android_img__inst__second_img:second_img_pos [color="#404040"];
-	load__seq:size_type -> android_img__inst__second_img:second_img_size [color="#404040"];
-	load__seq:size_type -> android_img__inst__second_img:second_img__if [color="#404040"];
-	load__seq:addr_type -> android_img__inst__second_offset [color="#404040"];
-	android_img__inst__base:base_type -> android_img__inst__second_offset [color="#404040"];
-	android_img__seq:tags_load_type -> android_img__inst__tags_offset [color="#404040"];
-	android_img__inst__base:base_type -> android_img__inst__tags_offset [color="#404040"];
+	android_img__seq:body_type -> android_img__seq_body_switch [style=bold];
+	android_img__seq_body_switch:case0 -> body_v0_v1_v2__seq [style=bold];
+	android_img__seq_body_switch:case1 -> body_v3_v4__seq [style=bold];
+	android_img__inst__header_version:header_version_type -> android_img__seq:body_type [color="#404040"];
+	body_v0_v1_v2__seq:kernel_type -> load__seq [style=bold];
+	body_v0_v1_v2__seq:ramdisk_type -> load__seq [style=bold];
+	body_v0_v1_v2__seq:second_type -> load__seq [style=bold];
+	body_v0_v1_v2__seq:os_version_type -> os_version__seq [style=bold];
+	body_v0_v1_v2__seq:recovery_dtbo_type -> size_offset__seq [style=bold];
+	body_v0_v1_v2__seq:header_version_type -> body_v0_v1_v2__seq:recovery_dtbo__if [color="#404040"];
+	body_v0_v1_v2__seq:header_version_type -> body_v0_v1_v2__seq:boot_header_size__if [color="#404040"];
+	body_v0_v1_v2__seq:dtb_type -> load_long__seq [style=bold];
+	body_v0_v1_v2__seq:header_version_type -> body_v0_v1_v2__seq:dtb__if [color="#404040"];
+	load__seq:addr_type -> body_v0_v1_v2__inst__base [color="#404040"];
+	body_v0_v1_v2__seq:page_size_type -> body_v0_v1_v2__inst__dtb_img:dtb_img_pos [color="#404040"];
+	load__seq:size_type -> body_v0_v1_v2__inst__dtb_img:dtb_img_pos [color="#404040"];
+	size_offset__seq:size_type -> body_v0_v1_v2__inst__dtb_img:dtb_img_pos [color="#404040"];
+	load_long__seq:size_type -> body_v0_v1_v2__inst__dtb_img:dtb_img_size [color="#404040"];
+	body_v0_v1_v2__seq:header_version_type -> body_v0_v1_v2__inst__dtb_img:dtb_img__if [color="#404040"];
+	load_long__seq:size_type -> body_v0_v1_v2__inst__dtb_img:dtb_img__if [color="#404040"];
+	load_long__seq:addr_type -> body_v0_v1_v2__inst__dtb_offset [color="#404040"];
+	body_v0_v1_v2__inst__base:base_type -> body_v0_v1_v2__inst__dtb_offset [color="#404040"];
+	body_v0_v1_v2__seq:page_size_type -> body_v0_v1_v2__inst__kernel_img:kernel_img_pos [color="#404040"];
+	load__seq:size_type -> body_v0_v1_v2__inst__kernel_img:kernel_img_size [color="#404040"];
+	load__seq:addr_type -> body_v0_v1_v2__inst__kernel_offset [color="#404040"];
+	body_v0_v1_v2__inst__base:base_type -> body_v0_v1_v2__inst__kernel_offset [color="#404040"];
+	body_v0_v1_v2__seq:page_size_type -> body_v0_v1_v2__inst__ramdisk_img:ramdisk_img_pos [color="#404040"];
+	load__seq:size_type -> body_v0_v1_v2__inst__ramdisk_img:ramdisk_img_pos [color="#404040"];
+	load__seq:size_type -> body_v0_v1_v2__inst__ramdisk_img:ramdisk_img_size [color="#404040"];
+	load__seq:size_type -> body_v0_v1_v2__inst__ramdisk_img:ramdisk_img__if [color="#404040"];
+	load__seq:addr_type -> body_v0_v1_v2__inst__ramdisk_offset [color="#404040"];
+	body_v0_v1_v2__inst__base:base_type -> body_v0_v1_v2__inst__ramdisk_offset [color="#404040"];
+	size_offset__seq:offset_type -> body_v0_v1_v2__inst__recovery_dtbo_img:recovery_dtbo_img_pos [color="#404040"];
+	size_offset__seq:size_type -> body_v0_v1_v2__inst__recovery_dtbo_img:recovery_dtbo_img_size [color="#404040"];
+	body_v0_v1_v2__seq:header_version_type -> body_v0_v1_v2__inst__recovery_dtbo_img:recovery_dtbo_img__if [color="#404040"];
+	size_offset__seq:size_type -> body_v0_v1_v2__inst__recovery_dtbo_img:recovery_dtbo_img__if [color="#404040"];
+	body_v0_v1_v2__seq:page_size_type -> body_v0_v1_v2__inst__second_img:second_img_pos [color="#404040"];
+	load__seq:size_type -> body_v0_v1_v2__inst__second_img:second_img_pos [color="#404040"];
+	load__seq:size_type -> body_v0_v1_v2__inst__second_img:second_img_size [color="#404040"];
+	load__seq:size_type -> body_v0_v1_v2__inst__second_img:second_img__if [color="#404040"];
+	load__seq:addr_type -> body_v0_v1_v2__inst__second_offset [color="#404040"];
+	body_v0_v1_v2__inst__base:base_type -> body_v0_v1_v2__inst__second_offset [color="#404040"];
+	body_v0_v1_v2__seq:tags_load_type -> body_v0_v1_v2__inst__tags_offset [color="#404040"];
+	body_v0_v1_v2__inst__base:base_type -> body_v0_v1_v2__inst__tags_offset [color="#404040"];
+	android_img__seq:magic_size -> body_v3_v4__seq:header_size [color="#404040"];
+	body_v3_v4__seq:header_type -> header_v3_v4__seq [style=bold];
+	header_v3_v4__seq:len_kernel_type -> body_v3_v4__seq:kernel_img_size [color="#404040"];
+	header_v3_v4__seq:len_kernel_type -> body_v3_v4__seq:kernel_padding_size [color="#404040"];
+	header_v3_v4__seq:len_ramdisk_type -> body_v3_v4__seq:ramdisk_img_size [color="#404040"];
+	header_v3_v4__seq:len_ramdisk_type -> body_v3_v4__seq:ramdisk_padding_size [color="#404040"];
+	header_v3_v4__seq:len_signature_type -> body_v3_v4__seq:boot_signature_size [color="#404040"];
+	header_v3_v4__seq:header_version_type -> body_v3_v4__seq:boot_signature__if [color="#404040"];
+	header_v3_v4__seq:len_signature_type -> body_v3_v4__seq:boot_signature_padding_size [color="#404040"];
+	header_v3_v4__seq:header_version_type -> body_v3_v4__seq:boot_signature_padding__if [color="#404040"];
+	header_v3_v4__seq:os_version_type -> os_version__seq [style=bold];
+	header_v3_v4__seq:header_version_type -> header_v3_v4__seq:len_signature__if [color="#404040"];
 	os_version__seq:version_type -> os_version__inst__major [color="#404040"];
 	os_version__seq:version_type -> os_version__inst__minor [color="#404040"];
 	os_version__seq:version_type -> os_version__inst__month [color="#404040"];
