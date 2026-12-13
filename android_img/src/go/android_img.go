@@ -20,9 +20,15 @@ import (
  * separate vendor boot image, which this Kaitai Struct implementation doesn't
  * parse. Version 4 can declare a boot signature in the header.
  * 
- * For versions 3 and 4, parsing ends where the parts declared in the header end,
- * so the image can be carved out of a partition dump. Data appended after
- * these parts isn't read, for example:
+ * Some images use a variant of the version 0 header. In place of the header
+ * version, this variant contains the size (`dt_size`) of a device tree image,
+ * which is stored after the other parts. Qualcomm's LK bootloader reads this
+ * variant if built without the `OSVERSION_IN_BOOTIMAGE` build option, and
+ * tools such as `mkbootimg.py` of LineageOS 22.2 (with `--dt`) write it.
+ * 
+ * Each part is padded to a whole page. Parsing stops after the padding of the
+ * last part that the header declares, so the image can be carved out of a
+ * partition dump. Data appended after the image isn't read, for example:
  * 
  * * the 16 KiB boot signature that Generic Kernel Image (GKI) certification
  *   [appends](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/gki/certify_bootimg.py#79)
@@ -68,21 +74,25 @@ func (this *AndroidImg) Read(io *kaitai.Stream, parent kaitai.Struct, root *Andr
 	if err != nil {
 		return err
 	}
-	switch (tmp2 < 3) {
+	tmp3, err := this.HeaderVersion()
+	if err != nil {
+		return err
+	}
+	switch ( ((tmp2 < 3) || (tmp3 > 8)) ) {
 	case true:
-		tmp3 := NewAndroidImg_BodyV0V1V2()
-		err = tmp3.Read(this._io, this, this._root)
-		if err != nil {
-			return err
-		}
-		this.Body = tmp3
-	default:
-		tmp4 := NewAndroidImg_BodyV3V4()
+		tmp4 := NewAndroidImg_BodyV0V1V2()
 		err = tmp4.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Body = tmp4
+	default:
+		tmp5 := NewAndroidImg_BodyV3V4()
+		err = tmp5.Read(this._io, this, this._root)
+		if err != nil {
+			return err
+		}
+		this.Body = tmp5
 	}
 	return err
 }
@@ -99,13 +109,16 @@ func (this *AndroidImg) HeaderVersion() (v uint32, err error) {
 	if err != nil {
 		return 0, err
 	}
-	tmp5, err := this._io.ReadU4le()
+	tmp6, err := this._io.ReadU4le()
 	if err != nil {
 		return 0, err
 	}
-	this.headerVersion = tmp5
-	if !(this.headerVersion <= 4) {
-		return 0, kaitai.NewValidationGreaterThanError(4, this.headerVersion, this._io, "/instances/header_version")
+	this.headerVersion = tmp6
+	{
+		_it := this.headerVersion
+		if !( ((_it <= 4) || (_it > 8)) ) {
+			return 0, kaitai.NewValidationExprError(this.headerVersion, this._io, "/instances/header_version")
+		}
 	}
 	_, err = this._io.Seek(_pos, io.SeekStart)
 	if err != nil {
@@ -114,45 +127,36 @@ func (this *AndroidImg) HeaderVersion() (v uint32, err error) {
 	return this.headerVersion, nil
 }
 type AndroidImg_BodyV0V1V2 struct {
-	Kernel *AndroidImg_Load
-	Ramdisk *AndroidImg_Load
-	Second *AndroidImg_Load
-	TagsLoad uint32
+	LenKernel uint32
+	KernelAddr uint32
+	LenRamdisk uint32
+	RamdiskAddr uint32
+	LenSecond uint32
+	SecondAddr uint32
+	TagsAddr uint32
 	PageSize uint32
 	HeaderVersion uint32
 	OsVersion *AndroidImg_OsVersion
 	Name string
 	Cmdline string
-	Sha []byte
-	ExtraCmdline string
-	RecoveryDtbo *AndroidImg_SizeOffset
-	BootHeaderSize uint32
-	Dtb *AndroidImg_LoadLong
+	Id []byte
+	ExtraCmdline []byte
+	LenRecoveryDtbo uint32
+	OfsRecoveryDtbo uint64
+	LenHeader uint32
+	LenDtb uint32
+	DtbAddr uint64
+	HeaderPadding []byte
+	KernelImg *AndroidImg_PaddedPart
+	RamdiskImg *AndroidImg_PaddedPart
+	SecondImg *AndroidImg_PaddedPart
+	DtImg *AndroidImg_PaddedPart
+	RecoveryDtboOffsetCheck []byte
+	RecoveryDtboImg *AndroidImg_PaddedPart
+	DtbImg *AndroidImg_PaddedPart
 	_io *kaitai.Stream
 	_root *AndroidImg
 	_parent *AndroidImg
-	_f_base bool
-	base int
-	_f_dtbImg bool
-	dtbImg []byte
-	_f_dtbOffset bool
-	dtbOffset int
-	_f_kernelImg bool
-	kernelImg []byte
-	_f_kernelOffset bool
-	kernelOffset int
-	_f_ramdiskImg bool
-	ramdiskImg []byte
-	_f_ramdiskOffset bool
-	ramdiskOffset int
-	_f_recoveryDtboImg bool
-	recoveryDtboImg []byte
-	_f_secondImg bool
-	secondImg []byte
-	_f_secondOffset bool
-	secondOffset int
-	_f_tagsOffset bool
-	tagsOffset int
 }
 func NewAndroidImg_BodyV0V1V2() *AndroidImg_BodyV0V1V2 {
 	return &AndroidImg_BodyV0V1V2{
@@ -168,339 +172,272 @@ func (this *AndroidImg_BodyV0V1V2) Read(io *kaitai.Stream, parent *AndroidImg, r
 	this._parent = parent
 	this._root = root
 
-	tmp6 := NewAndroidImg_Load()
-	err = tmp6.Read(this._io, this, this._root)
+	tmp7, err := this._io.ReadU4le()
 	if err != nil {
 		return err
 	}
-	this.Kernel = tmp6
-	tmp7 := NewAndroidImg_Load()
-	err = tmp7.Read(this._io, this, this._root)
+	this.LenKernel = uint32(tmp7)
+	tmp8, err := this._io.ReadU4le()
 	if err != nil {
 		return err
 	}
-	this.Ramdisk = tmp7
-	tmp8 := NewAndroidImg_Load()
-	err = tmp8.Read(this._io, this, this._root)
-	if err != nil {
-		return err
-	}
-	this.Second = tmp8
+	this.KernelAddr = uint32(tmp8)
 	tmp9, err := this._io.ReadU4le()
 	if err != nil {
 		return err
 	}
-	this.TagsLoad = uint32(tmp9)
+	this.LenRamdisk = uint32(tmp9)
 	tmp10, err := this._io.ReadU4le()
 	if err != nil {
 		return err
 	}
-	this.PageSize = uint32(tmp10)
+	this.RamdiskAddr = uint32(tmp10)
 	tmp11, err := this._io.ReadU4le()
 	if err != nil {
 		return err
 	}
-	this.HeaderVersion = uint32(tmp11)
-	tmp12 := NewAndroidImg_OsVersion()
-	err = tmp12.Read(this._io, this, this._root)
+	this.LenSecond = uint32(tmp11)
+	tmp12, err := this._io.ReadU4le()
 	if err != nil {
 		return err
 	}
-	this.OsVersion = tmp12
-	tmp13, err := this._io.ReadBytes(int(16))
+	this.SecondAddr = uint32(tmp12)
+	tmp13, err := this._io.ReadU4le()
 	if err != nil {
 		return err
 	}
-	tmp13 = kaitai.BytesTerminate(tmp13, 0, false)
-	this.Name = string(tmp13)
-	tmp14, err := this._io.ReadBytes(int(512))
+	this.TagsAddr = uint32(tmp13)
+	tmp14, err := this._io.ReadU4le()
 	if err != nil {
 		return err
 	}
-	tmp14 = kaitai.BytesTerminate(tmp14, 0, false)
-	this.Cmdline = string(tmp14)
-	tmp15, err := this._io.ReadBytes(int(32))
+	this.PageSize = uint32(tmp14)
+	if !( ((this.PageSize == 2048) || (this.PageSize == 4096) || (this.PageSize == 8192) || (this.PageSize == 16384) || (this.PageSize == 32768) || (this.PageSize == 65536) || (this.PageSize == 131072)) ) {
+		return kaitai.NewValidationNotAnyOfError(this.PageSize, this._io, "/types/body_v0_v1_v2/seq/7")
+	}
+	tmp15, err := this._io.ReadU4le()
 	if err != nil {
 		return err
 	}
-	tmp15 = tmp15
-	this.Sha = tmp15
-	tmp16, err := this._io.ReadBytes(int(1024))
+	this.HeaderVersion = uint32(tmp15)
+	tmp16 := NewAndroidImg_OsVersion()
+	err = tmp16.Read(this._io, this, this._root)
 	if err != nil {
 		return err
 	}
-	tmp16 = kaitai.BytesTerminate(tmp16, 0, false)
-	this.ExtraCmdline = string(tmp16)
-	if (this.HeaderVersion > 0) {
-		tmp17 := NewAndroidImg_SizeOffset()
-		err = tmp17.Read(this._io, this, this._root)
+	this.OsVersion = tmp16
+	tmp17, err := this._io.ReadBytes(int(16))
+	if err != nil {
+		return err
+	}
+	tmp17 = kaitai.BytesTerminate(tmp17, 0, false)
+	this.Name = string(tmp17)
+	tmp18, err := this._io.ReadBytes(int(512))
+	if err != nil {
+		return err
+	}
+	tmp18 = kaitai.BytesTerminate(tmp18, 0, false)
+	this.Cmdline = string(tmp18)
+	tmp19, err := this._io.ReadBytes(int(32))
+	if err != nil {
+		return err
+	}
+	tmp19 = tmp19
+	this.Id = tmp19
+	tmp20, err := this._io.ReadBytes(int(1024))
+	if err != nil {
+		return err
+	}
+	tmp20 = kaitai.BytesTerminate(tmp20, 0, false)
+	this.ExtraCmdline = tmp20
+	if ( ((this.HeaderVersion == 1) || (this.HeaderVersion == 2)) ) {
+		tmp21, err := this._io.ReadU4le()
 		if err != nil {
 			return err
 		}
-		this.RecoveryDtbo = tmp17
+		this.LenRecoveryDtbo = uint32(tmp21)
 	}
-	if (this.HeaderVersion > 0) {
-		tmp18, err := this._io.ReadU4le()
+	if ( ((this.HeaderVersion == 1) || (this.HeaderVersion == 2)) ) {
+		tmp22, err := this._io.ReadU8le()
 		if err != nil {
 			return err
 		}
-		this.BootHeaderSize = uint32(tmp18)
+		this.OfsRecoveryDtbo = uint64(tmp22)
 	}
-	if (this.HeaderVersion > 1) {
-		tmp19 := NewAndroidImg_LoadLong()
-		err = tmp19.Read(this._io, this, this._root)
+	if ( ((this.HeaderVersion == 1) || (this.HeaderVersion == 2)) ) {
+		tmp23, err := this._io.ReadU4le()
 		if err != nil {
 			return err
 		}
-		this.Dtb = tmp19
+		this.LenHeader = uint32(tmp23)
+	}
+	if (this.HeaderVersion == 2) {
+		tmp24, err := this._io.ReadU4le()
+		if err != nil {
+			return err
+		}
+		this.LenDtb = uint32(tmp24)
+	}
+	if (this.HeaderVersion == 2) {
+		tmp25, err := this._io.ReadU8le()
+		if err != nil {
+			return err
+		}
+		this.DtbAddr = uint64(tmp25)
+	}
+	tmp26, err := this._io.Pos()
+	if err != nil {
+		return err
+	}
+	tmp27, err := this._io.ReadBytes(int(this.PageSize - tmp26))
+	if err != nil {
+		return err
+	}
+	tmp27 = tmp27
+	this.HeaderPadding = tmp27
+	tmp28 := NewAndroidImg_PaddedPart(this.LenKernel, this.PageSize)
+	err = tmp28.Read(this._io, this, this._root)
+	if err != nil {
+		return err
+	}
+	this.KernelImg = tmp28
+	tmp29 := NewAndroidImg_PaddedPart(this.LenRamdisk, this.PageSize)
+	err = tmp29.Read(this._io, this, this._root)
+	if err != nil {
+		return err
+	}
+	this.RamdiskImg = tmp29
+	tmp30 := NewAndroidImg_PaddedPart(this.LenSecond, this.PageSize)
+	err = tmp30.Read(this._io, this, this._root)
+	if err != nil {
+		return err
+	}
+	this.SecondImg = tmp30
+	if (this.HeaderVersion > 8) {
+		tmp31 := NewAndroidImg_PaddedPart(this.HeaderVersion, this.PageSize)
+		err = tmp31.Read(this._io, this, this._root)
+		if err != nil {
+			return err
+		}
+		this.DtImg = tmp31
+	}
+	if ( (( ((this.HeaderVersion == 1) || (this.HeaderVersion == 2)) ) && (this.LenRecoveryDtbo != 0)) ) {
+		tmp32, err := this._io.ReadBytes(int(0))
+		if err != nil {
+			return err
+		}
+		tmp32 = tmp32
+		this.RecoveryDtboOffsetCheck = tmp32
+		{
+			_it := this.RecoveryDtboOffsetCheck
+			tmp33, err := this._io.Pos()
+			if err != nil {
+				return err
+			}
+			if !(tmp33 == this.OfsRecoveryDtbo) {
+				return kaitai.NewValidationExprError(this.RecoveryDtboOffsetCheck, this._io, "/types/body_v0_v1_v2/seq/24")
+			}
+		}
+	}
+	if ( ((this.HeaderVersion == 1) || (this.HeaderVersion == 2)) ) {
+		tmp34 := NewAndroidImg_PaddedPart(this.LenRecoveryDtbo, this.PageSize)
+		err = tmp34.Read(this._io, this, this._root)
+		if err != nil {
+			return err
+		}
+		this.RecoveryDtboImg = tmp34
+	}
+	if (this.HeaderVersion == 2) {
+		tmp35 := NewAndroidImg_PaddedPart(this.LenDtb, this.PageSize)
+		err = tmp35.Read(this._io, this, this._root)
+		if err != nil {
+			return err
+		}
+		this.DtbImg = tmp35
 	}
 	return err
 }
 
 /**
- * base loading address
+ * The header and each part start at a multiple of the page size, as
+ * the [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#69)
+ * says ("all entities are page_size aligned in flash").
  */
-func (this *AndroidImg_BodyV0V1V2) Base() (v int, err error) {
-	if (this._f_base) {
-		return this.base, nil
-	}
-	this._f_base = true
-	this.base = int(this.Kernel.Addr - 32768)
-	return this.base, nil
-}
-func (this *AndroidImg_BodyV0V1V2) DtbImg() (v []byte, err error) {
-	if (this._f_dtbImg) {
-		return this.dtbImg, nil
-	}
-	this._f_dtbImg = true
-	if ( ((this.HeaderVersion > 1) && (this.Dtb.Size > 0)) ) {
-		_pos, err := this._io.Pos()
-		if err != nil {
-			return nil, err
-		}
-		_, err = this._io.Seek(int64((((((((this.PageSize + this.Kernel.Size) + this.Ramdisk.Size) + this.Second.Size) + this.RecoveryDtbo.Size) + this.PageSize) - 1) / this.PageSize) * this.PageSize), io.SeekStart)
-		if err != nil {
-			return nil, err
-		}
-		tmp20, err := this._io.ReadBytes(int(this.Dtb.Size))
-		if err != nil {
-			return nil, err
-		}
-		tmp20 = tmp20
-		this.dtbImg = tmp20
-		_, err = this._io.Seek(_pos, io.SeekStart)
-		if err != nil {
-			return nil, err
-		}
-	}
-	return this.dtbImg, nil
-}
 
 /**
- * dtb offset from base
+ * Header version (0, 1 or 2). In the variant with a device tree image
+ * (`dt_img`), this field contains the size of that image (`dt_size`)
+ * instead. This Kaitai Struct implementation takes values above 8 as
+ * such a size.
  */
-func (this *AndroidImg_BodyV0V1V2) DtbOffset() (v int, err error) {
-	if (this._f_dtbOffset) {
-		return this.dtbOffset, nil
-	}
-	this._f_dtbOffset = true
-	if (this.HeaderVersion > 1) {
-		var tmp21 int;
-		if (this.Dtb.Addr > 0) {
-			tmp22, err := this.Base()
-			if err != nil {
-				return 0, err
-			}
-			tmp21 = this.Dtb.Addr - tmp22
-		} else {
-			tmp21 = 0
-		}
-		this.dtbOffset = int(tmp21)
-	}
-	return this.dtbOffset, nil
-}
-func (this *AndroidImg_BodyV0V1V2) KernelImg() (v []byte, err error) {
-	if (this._f_kernelImg) {
-		return this.kernelImg, nil
-	}
-	this._f_kernelImg = true
-	_pos, err := this._io.Pos()
-	if err != nil {
-		return nil, err
-	}
-	_, err = this._io.Seek(int64(this.PageSize), io.SeekStart)
-	if err != nil {
-		return nil, err
-	}
-	tmp23, err := this._io.ReadBytes(int(this.Kernel.Size))
-	if err != nil {
-		return nil, err
-	}
-	tmp23 = tmp23
-	this.kernelImg = tmp23
-	_, err = this._io.Seek(_pos, io.SeekStart)
-	if err != nil {
-		return nil, err
-	}
-	return this.kernelImg, nil
-}
 
 /**
- * kernel offset from base
+ * OS version (`major`.`minor`.`patch`) and security patch level
+ * (`year`-`month`), packed into 32 bits as the
+ * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#99)
+ * describes.
+ * 
+ * `os_version` is zero if `mkbootimg.py` is given neither an OS
+ * version nor a patch level (both
+ * [default to 0](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#528)).
  */
-func (this *AndroidImg_BodyV0V1V2) KernelOffset() (v int, err error) {
-	if (this._f_kernelOffset) {
-		return this.kernelOffset, nil
-	}
-	this._f_kernelOffset = true
-	tmp24, err := this.Base()
-	if err != nil {
-		return 0, err
-	}
-	this.kernelOffset = int(this.Kernel.Addr - tmp24)
-	return this.kernelOffset, nil
-}
-func (this *AndroidImg_BodyV0V1V2) RamdiskImg() (v []byte, err error) {
-	if (this._f_ramdiskImg) {
-		return this.ramdiskImg, nil
-	}
-	this._f_ramdiskImg = true
-	if (this.Ramdisk.Size > 0) {
-		_pos, err := this._io.Pos()
-		if err != nil {
-			return nil, err
-		}
-		_, err = this._io.Seek(int64(((((this.PageSize + this.Kernel.Size) + this.PageSize) - 1) / this.PageSize) * this.PageSize), io.SeekStart)
-		if err != nil {
-			return nil, err
-		}
-		tmp25, err := this._io.ReadBytes(int(this.Ramdisk.Size))
-		if err != nil {
-			return nil, err
-		}
-		tmp25 = tmp25
-		this.ramdiskImg = tmp25
-		_, err = this._io.Seek(_pos, io.SeekStart)
-		if err != nil {
-			return nil, err
-		}
-	}
-	return this.ramdiskImg, nil
-}
 
 /**
- * ramdisk offset from base
+ * AOSP's `mkbootimg.py`
+ * [stores a SHA-1 hash](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#229)
+ * of all parts and their sizes in this field. The hash is padded with
+ * zeros to 32 bytes.
+ * 
+ * Other tools may store something else. The
+ * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#121)
+ * lists "timestamp / checksum / sha1 / etc", and osm0sis's `mkbootimg`
+ * can store a
+ * [SHA-256 hash](https://github.com/osm0sis/mkbootimg/blob/2375c167cbcb10d1ea2c357b7f0a90625462f9be/mkbootimg.c#L150)
+ * instead.
  */
-func (this *AndroidImg_BodyV0V1V2) RamdiskOffset() (v int, err error) {
-	if (this._f_ramdiskOffset) {
-		return this.ramdiskOffset, nil
-	}
-	this._f_ramdiskOffset = true
-	var tmp26 int;
-	if (this.Ramdisk.Addr > 0) {
-		tmp27, err := this.Base()
-		if err != nil {
-			return 0, err
-		}
-		tmp26 = this.Ramdisk.Addr - tmp27
-	} else {
-		tmp26 = 0
-	}
-	this.ramdiskOffset = int(tmp26)
-	return this.ramdiskOffset, nil
-}
-func (this *AndroidImg_BodyV0V1V2) RecoveryDtboImg() (v []byte, err error) {
-	if (this._f_recoveryDtboImg) {
-		return this.recoveryDtboImg, nil
-	}
-	this._f_recoveryDtboImg = true
-	if ( ((this.HeaderVersion > 0) && (this.RecoveryDtbo.Size > 0)) ) {
-		_pos, err := this._io.Pos()
-		if err != nil {
-			return nil, err
-		}
-		_, err = this._io.Seek(int64(this.RecoveryDtbo.Offset), io.SeekStart)
-		if err != nil {
-			return nil, err
-		}
-		tmp28, err := this._io.ReadBytes(int(this.RecoveryDtbo.Size))
-		if err != nil {
-			return nil, err
-		}
-		tmp28 = tmp28
-		this.recoveryDtboImg = tmp28
-		_, err = this._io.Seek(_pos, io.SeekStart)
-		if err != nil {
-			return nil, err
-		}
-	}
-	return this.recoveryDtboImg, nil
-}
-func (this *AndroidImg_BodyV0V1V2) SecondImg() (v []byte, err error) {
-	if (this._f_secondImg) {
-		return this.secondImg, nil
-	}
-	this._f_secondImg = true
-	if (this.Second.Size > 0) {
-		_pos, err := this._io.Pos()
-		if err != nil {
-			return nil, err
-		}
-		_, err = this._io.Seek(int64((((((this.PageSize + this.Kernel.Size) + this.Ramdisk.Size) + this.PageSize) - 1) / this.PageSize) * this.PageSize), io.SeekStart)
-		if err != nil {
-			return nil, err
-		}
-		tmp29, err := this._io.ReadBytes(int(this.Second.Size))
-		if err != nil {
-			return nil, err
-		}
-		tmp29 = tmp29
-		this.secondImg = tmp29
-		_, err = this._io.Seek(_pos, io.SeekStart)
-		if err != nil {
-			return nil, err
-		}
-	}
-	return this.secondImg, nil
-}
 
 /**
- * 2nd bootloader offset from base
+ * Continuation of `cmdline`. Only the bytes before the first null byte
+ * are kept, or all 1024 bytes if there is none.
+ * 
+ * It's read as bytes and not as text because some images have
+ * non-ASCII bytes in this field. For example, TWRP images for the
+ * recovery partition of the Barnes & Noble Nook Tablet, such as
+ * [`twrp-3.0.0-0-acclaim.img`](https://dl.twrp.me/acclaim/twrp-3.0.0-0-acclaim.img.html)
+ * ([archived image](https://web.archive.org/web/20261210185130/https://dl.twrp.me/acclaim/twrp-3.0.0-0-acclaim.img)),
+ * have 1024 `FF` bytes in this field. The field was
+ * [added in 2013](https://android.googlesource.com/platform/system/core/+/d35ce3563b4d86702cec4c8f7031fb8a1c55cac2%5E%21/);
+ * before that, these bytes were part of the padding after the header.
  */
-func (this *AndroidImg_BodyV0V1V2) SecondOffset() (v int, err error) {
-	if (this._f_secondOffset) {
-		return this.secondOffset, nil
-	}
-	this._f_secondOffset = true
-	var tmp30 int;
-	if (this.Second.Addr > 0) {
-		tmp31, err := this.Base()
-		if err != nil {
-			return 0, err
-		}
-		tmp30 = this.Second.Addr - tmp31
-	} else {
-		tmp30 = 0
-	}
-	this.secondOffset = int(tmp30)
-	return this.secondOffset, nil
-}
 
 /**
- * tags offset from base
+ * Device tree image, e.g. a Qualcomm
+ * [`QCDT`](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/platform/msm_shared/include/dev_tree.h#L37)
+ * or a Samsung [`DTBH`](https://github.com/LineageOS/android_hardware_samsung/blob/66790eac14548304f400261bdd4fa9659b141a9c/dtbhtool/dtbimg.c#L285)
+ * table. For example, the TWRP image
+ * [`twrp-3.0.0-0-hima.img`](https://dl.twrp.me/hima/twrp-3.0.0-0-hima.img.html)
+ * ([archived image](https://web.archive.org/web/20261211152406/https://dl.twrp.me/hima/twrp-3.0.0-0-hima.img))
+ * for the HTC One M9 has a `QCDT` table.
+ * 
+ * Images with this field use a variant of the version 0 header, which
+ * has the size of the device tree image (`dt_size`) in place of
+ * `header_version`. Qualcomm's LK bootloader
+ * [declares `dt_size`](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/app/aboot/bootimg.h#L60-66)
+ * when built without `OSVERSION_IN_BOOTIMAGE`, and it
+ * [reads the device tree image right after the second stage](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/app/aboot/aboot.c#L2038).
+ * [`mkbootimg.py --dt`](https://github.com/LineageOS/android_system_tools_mkbootimg/blob/68697756a3ad6a2f123534b21ad55b9d4a97f0b5/mkbootimg.py#L222)
+ * of LineageOS 22.2 and osm0sis's
+ * [`mkbootimg --dt`](https://github.com/osm0sis/mkbootimg/blob/2375c167cbcb10d1ea2c357b7f0a90625462f9be/mkbootimg.c#L446)
+ * write this variant.
  */
-func (this *AndroidImg_BodyV0V1V2) TagsOffset() (v int, err error) {
-	if (this._f_tagsOffset) {
-		return this.tagsOffset, nil
-	}
-	this._f_tagsOffset = true
-	tmp32, err := this.Base()
-	if err != nil {
-		return 0, err
-	}
-	this.tagsOffset = int(this.TagsLoad - tmp32)
-	return this.tagsOffset, nil
-}
+
+/**
+ * Recovery DTBO or ACPIO image: a device tree or ACPI overlay image.
+ * Recovery images of non-A/B devices need it, as the
+ * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#157)
+ * says. When such a device boots into recovery, the bootloader
+ * [can load this overlay](https://source.android.com/docs/core/architecture/bootloader/recovery-images).
+ */
 
 /**
  * @see <a href="https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#218">Git tag "android-17.0.0_r2"</a>
@@ -508,12 +445,9 @@ func (this *AndroidImg_BodyV0V1V2) TagsOffset() (v int, err error) {
  */
 type AndroidImg_BodyV3V4 struct {
 	Header *AndroidImg_HeaderV3V4
-	KernelImg []byte
-	KernelPadding []byte
-	RamdiskImg []byte
-	RamdiskPadding []byte
-	BootSignature []byte
-	BootSignaturePadding []byte
+	KernelImg *AndroidImg_PaddedPart
+	RamdiskImg *AndroidImg_PaddedPart
+	BootSignature *AndroidImg_PaddedPart
 	_io *kaitai.Stream
 	_root *AndroidImg
 	_parent *AndroidImg
@@ -533,82 +467,38 @@ func (this *AndroidImg_BodyV3V4) Read(io *kaitai.Stream, parent *AndroidImg, roo
 	this._parent = parent
 	this._root = root
 
-	tmp33, err := this._io.ReadBytes(int(4096 - 8))
+	tmp36, err := this._io.ReadBytes(int(4096 - 8))
 	if err != nil {
 		return err
 	}
-	tmp33 = tmp33
-	this._raw_Header = tmp33
+	tmp36 = tmp36
+	this._raw_Header = tmp36
 	_io__raw_Header := kaitai.NewStream(bytes.NewReader(this._raw_Header))
-	tmp34 := NewAndroidImg_HeaderV3V4()
-	err = tmp34.Read(_io__raw_Header, this, this._root)
+	tmp37 := NewAndroidImg_HeaderV3V4()
+	err = tmp37.Read(_io__raw_Header, this, this._root)
 	if err != nil {
 		return err
 	}
-	this.Header = tmp34
-	tmp35, err := this._io.ReadBytes(int(this.Header.LenKernel))
+	this.Header = tmp37
+	tmp38 := NewAndroidImg_PaddedPart(this.Header.LenKernel, 4096)
+	err = tmp38.Read(this._io, this, this._root)
 	if err != nil {
 		return err
 	}
-	tmp35 = tmp35
-	this.KernelImg = tmp35
-	tmp37 := this.Header.LenKernel % 4096
-	if tmp37 < 0 {
-		tmp37 += 4096
-	}
-	tmp36 := (4096 - tmp37) % 4096
-	if tmp36 < 0 {
-		tmp36 += 4096
-	}
-	tmp38, err := this._io.ReadBytes(int(tmp36))
+	this.KernelImg = tmp38
+	tmp39 := NewAndroidImg_PaddedPart(this.Header.LenRamdisk, 4096)
+	err = tmp39.Read(this._io, this, this._root)
 	if err != nil {
 		return err
 	}
-	tmp38 = tmp38
-	this.KernelPadding = tmp38
-	tmp39, err := this._io.ReadBytes(int(this.Header.LenRamdisk))
-	if err != nil {
-		return err
-	}
-	tmp39 = tmp39
 	this.RamdiskImg = tmp39
-	tmp41 := this.Header.LenRamdisk % 4096
-	if tmp41 < 0 {
-		tmp41 += 4096
-	}
-	tmp40 := (4096 - tmp41) % 4096
-	if tmp40 < 0 {
-		tmp40 += 4096
-	}
-	tmp42, err := this._io.ReadBytes(int(tmp40))
-	if err != nil {
-		return err
-	}
-	tmp42 = tmp42
-	this.RamdiskPadding = tmp42
 	if (this.Header.HeaderVersion > 3) {
-		tmp43, err := this._io.ReadBytes(int(this.Header.LenSignature))
+		tmp40 := NewAndroidImg_PaddedPart(this.Header.LenSignature, 4096)
+		err = tmp40.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
-		tmp43 = tmp43
-		this.BootSignature = tmp43
-	}
-	if (this.Header.HeaderVersion > 3) {
-		tmp45 := this.Header.LenSignature % 4096
-		if tmp45 < 0 {
-			tmp45 += 4096
-		}
-		tmp44 := (4096 - tmp45) % 4096
-		if tmp44 < 0 {
-			tmp44 += 4096
-		}
-		tmp46, err := this._io.ReadBytes(int(tmp44))
-		if err != nil {
-			return err
-		}
-		tmp46 = tmp46
-		this.BootSignaturePadding = tmp46
+		this.BootSignature = tmp40
 	}
 	return err
 }
@@ -667,50 +557,50 @@ func (this *AndroidImg_HeaderV3V4) Read(io *kaitai.Stream, parent *AndroidImg_Bo
 	this._parent = parent
 	this._root = root
 
-	tmp47, err := this._io.ReadU4le()
+	tmp41, err := this._io.ReadU4le()
 	if err != nil {
 		return err
 	}
-	this.LenKernel = uint32(tmp47)
-	tmp48, err := this._io.ReadU4le()
+	this.LenKernel = uint32(tmp41)
+	tmp42, err := this._io.ReadU4le()
 	if err != nil {
 		return err
 	}
-	this.LenRamdisk = uint32(tmp48)
-	tmp49 := NewAndroidImg_OsVersion()
-	err = tmp49.Read(this._io, this, this._root)
+	this.LenRamdisk = uint32(tmp42)
+	tmp43 := NewAndroidImg_OsVersion()
+	err = tmp43.Read(this._io, this, this._root)
 	if err != nil {
 		return err
 	}
-	this.OsVersion = tmp49
-	tmp50, err := this._io.ReadU4le()
+	this.OsVersion = tmp43
+	tmp44, err := this._io.ReadU4le()
 	if err != nil {
 		return err
 	}
-	this.LenHeader = uint32(tmp50)
-	tmp51, err := this._io.ReadBytes(int(16))
+	this.LenHeader = uint32(tmp44)
+	tmp45, err := this._io.ReadBytes(int(16))
 	if err != nil {
 		return err
 	}
-	tmp51 = tmp51
-	this.Reserved = tmp51
-	tmp52, err := this._io.ReadU4le()
+	tmp45 = tmp45
+	this.Reserved = tmp45
+	tmp46, err := this._io.ReadU4le()
 	if err != nil {
 		return err
 	}
-	this.HeaderVersion = uint32(tmp52)
-	tmp53, err := this._io.ReadBytes(int(1536))
+	this.HeaderVersion = uint32(tmp46)
+	tmp47, err := this._io.ReadBytes(int(1536))
 	if err != nil {
 		return err
 	}
-	tmp53 = kaitai.BytesTerminate(tmp53, 0, false)
-	this.Cmdline = string(tmp53)
+	tmp47 = kaitai.BytesTerminate(tmp47, 0, false)
+	this.Cmdline = string(tmp47)
 	if (this.HeaderVersion > 3) {
-		tmp54, err := this._io.ReadU4le()
+		tmp48, err := this._io.ReadU4le()
 		if err != nil {
 			return err
 		}
-		this.LenSignature = uint32(tmp54)
+		this.LenSignature = uint32(tmp48)
 	}
 	return err
 }
@@ -723,72 +613,6 @@ func (this *AndroidImg_HeaderV3V4) Read(io *kaitai.Stream, parent *AndroidImg_Bo
  * for GKI releases. Device builds store the OS version and the security
  * patch level in AVB properties instead.
  */
-type AndroidImg_Load struct {
-	Size uint32
-	Addr uint32
-	_io *kaitai.Stream
-	_root *AndroidImg
-	_parent *AndroidImg_BodyV0V1V2
-}
-func NewAndroidImg_Load() *AndroidImg_Load {
-	return &AndroidImg_Load{
-	}
-}
-
-func (this AndroidImg_Load) IO_() *kaitai.Stream {
-	return this._io
-}
-
-func (this *AndroidImg_Load) Read(io *kaitai.Stream, parent *AndroidImg_BodyV0V1V2, root *AndroidImg) (err error) {
-	this._io = io
-	this._parent = parent
-	this._root = root
-
-	tmp55, err := this._io.ReadU4le()
-	if err != nil {
-		return err
-	}
-	this.Size = uint32(tmp55)
-	tmp56, err := this._io.ReadU4le()
-	if err != nil {
-		return err
-	}
-	this.Addr = uint32(tmp56)
-	return err
-}
-type AndroidImg_LoadLong struct {
-	Size uint32
-	Addr uint64
-	_io *kaitai.Stream
-	_root *AndroidImg
-	_parent *AndroidImg_BodyV0V1V2
-}
-func NewAndroidImg_LoadLong() *AndroidImg_LoadLong {
-	return &AndroidImg_LoadLong{
-	}
-}
-
-func (this AndroidImg_LoadLong) IO_() *kaitai.Stream {
-	return this._io
-}
-
-func (this *AndroidImg_LoadLong) Read(io *kaitai.Stream, parent *AndroidImg_BodyV0V1V2, root *AndroidImg) (err error) {
-	this._io = io
-	this._parent = parent
-	this._root = root
-
-	tmp57, err := this._io.ReadU4le()
-	if err != nil {
-		return err
-	}
-	this.Size = uint32(tmp57)
-	tmp58, err := this._io.ReadU8le()
-	if err != nil {
-		return err
-	}
-	this.Addr = uint64(tmp58)
-	return err
-}
 type AndroidImg_OsVersion struct {
 	Version uint32
 	_io *kaitai.Stream
@@ -819,11 +643,11 @@ func (this *AndroidImg_OsVersion) Read(io *kaitai.Stream, parent kaitai.Struct, 
 	this._parent = parent
 	this._root = root
 
-	tmp59, err := this._io.ReadU4le()
+	tmp49, err := this._io.ReadU4le()
 	if err != nil {
 		return err
 	}
-	this.Version = uint32(tmp59)
+	this.Version = uint32(tmp49)
 	return err
 }
 func (this *AndroidImg_OsVersion) Major() (v int, err error) {
@@ -866,36 +690,50 @@ func (this *AndroidImg_OsVersion) Year() (v int, err error) {
 	this.year = int((this.Version >> 4) & 127 + 2000)
 	return this.year, nil
 }
-type AndroidImg_SizeOffset struct {
-	Size uint32
-	Offset uint64
+type AndroidImg_PaddedPart struct {
+	Data []byte
+	Padding []byte
+	LenData uint32
+	PageSize uint32
 	_io *kaitai.Stream
 	_root *AndroidImg
-	_parent *AndroidImg_BodyV0V1V2
+	_parent kaitai.Struct
 }
-func NewAndroidImg_SizeOffset() *AndroidImg_SizeOffset {
-	return &AndroidImg_SizeOffset{
+func NewAndroidImg_PaddedPart(lenData uint32, pageSize uint32) *AndroidImg_PaddedPart {
+	return &AndroidImg_PaddedPart{
+		LenData: lenData,
+		PageSize: pageSize,
 	}
 }
 
-func (this AndroidImg_SizeOffset) IO_() *kaitai.Stream {
+func (this AndroidImg_PaddedPart) IO_() *kaitai.Stream {
 	return this._io
 }
 
-func (this *AndroidImg_SizeOffset) Read(io *kaitai.Stream, parent *AndroidImg_BodyV0V1V2, root *AndroidImg) (err error) {
+func (this *AndroidImg_PaddedPart) Read(io *kaitai.Stream, parent kaitai.Struct, root *AndroidImg) (err error) {
 	this._io = io
 	this._parent = parent
 	this._root = root
 
-	tmp60, err := this._io.ReadU4le()
+	tmp50, err := this._io.ReadBytes(int(this.LenData))
 	if err != nil {
 		return err
 	}
-	this.Size = uint32(tmp60)
-	tmp61, err := this._io.ReadU8le()
+	tmp50 = tmp50
+	this.Data = tmp50
+	tmp52 := this.LenData % this.PageSize
+	if tmp52 < 0 {
+		tmp52 += this.PageSize
+	}
+	tmp51 := (this.PageSize - tmp52) % this.PageSize
+	if tmp51 < 0 {
+		tmp51 += this.PageSize
+	}
+	tmp53, err := this._io.ReadBytes(int(tmp51))
 	if err != nil {
 		return err
 	}
-	this.Offset = uint64(tmp61)
+	tmp53 = tmp53
+	this.Padding = tmp53
 	return err
 }

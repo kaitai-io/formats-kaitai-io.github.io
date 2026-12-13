@@ -18,9 +18,15 @@ namespace Kaitai
     /// separate vendor boot image, which this Kaitai Struct implementation doesn't
     /// parse. Version 4 can declare a boot signature in the header.
     /// 
-    /// For versions 3 and 4, parsing ends where the parts declared in the header end,
-    /// so the image can be carved out of a partition dump. Data appended after
-    /// these parts isn't read, for example:
+    /// Some images use a variant of the version 0 header. In place of the header
+    /// version, this variant contains the size (`dt_size`) of a device tree image,
+    /// which is stored after the other parts. Qualcomm's LK bootloader reads this
+    /// variant if built without the `OSVERSION_IN_BOOTIMAGE` build option, and
+    /// tools such as `mkbootimg.py` of LineageOS 22.2 (with `--dt`) write it.
+    /// 
+    /// Each part is padded to a whole page. Parsing stops after the padding of the
+    /// last part that the header declares, so the image can be carved out of a
+    /// partition dump. Data appended after the image isn't read, for example:
     /// 
     /// * the 16 KiB boot signature that Generic Kernel Image (GKI) certification
     ///   [appends](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/gki/certify_bootimg.py#79)
@@ -56,7 +62,7 @@ namespace Kaitai
                 throw new ValidationNotEqualError(new byte[] { 65, 78, 68, 82, 79, 73, 68, 33 }, _magic, m_io, "/seq/0");
             }
             {
-                bool on = HeaderVersion < 3;
+                bool on =  ((HeaderVersion < 3) || (HeaderVersion > 8)) ;
                 if (on == true)
                 {
                     _body = new BodyV0V1V2(m_io, this, m_root);
@@ -78,264 +84,204 @@ namespace Kaitai
             {
                 m_parent = p__parent;
                 m_root = p__root;
-                f_base = false;
-                f_dtbImg = false;
-                f_dtbOffset = false;
-                f_kernelImg = false;
-                f_kernelOffset = false;
-                f_ramdiskImg = false;
-                f_ramdiskOffset = false;
-                f_recoveryDtboImg = false;
-                f_secondImg = false;
-                f_secondOffset = false;
-                f_tagsOffset = false;
                 _read();
             }
             private void _read()
             {
-                _kernel = new Load(m_io, this, m_root);
-                _ramdisk = new Load(m_io, this, m_root);
-                _second = new Load(m_io, this, m_root);
-                _tagsLoad = m_io.ReadU4le();
+                _lenKernel = m_io.ReadU4le();
+                _kernelAddr = m_io.ReadU4le();
+                _lenRamdisk = m_io.ReadU4le();
+                _ramdiskAddr = m_io.ReadU4le();
+                _lenSecond = m_io.ReadU4le();
+                _secondAddr = m_io.ReadU4le();
+                _tagsAddr = m_io.ReadU4le();
                 _pageSize = m_io.ReadU4le();
+                if (!( ((_pageSize == 2048) || (_pageSize == 4096) || (_pageSize == 8192) || (_pageSize == 16384) || (_pageSize == 32768) || (_pageSize == 65536) || (_pageSize == 131072)) ))
+                {
+                    throw new ValidationNotAnyOfError(_pageSize, m_io, "/types/body_v0_v1_v2/seq/7");
+                }
                 _headerVersion = m_io.ReadU4le();
                 _osVersion = new OsVersion(m_io, this, m_root);
                 _name = System.Text.Encoding.GetEncoding("ASCII").GetString(KaitaiStream.BytesTerminate(m_io.ReadBytes(16), 0, false));
                 _cmdline = System.Text.Encoding.GetEncoding("ASCII").GetString(KaitaiStream.BytesTerminate(m_io.ReadBytes(512), 0, false));
-                _sha = m_io.ReadBytes(32);
-                _extraCmdline = System.Text.Encoding.GetEncoding("ASCII").GetString(KaitaiStream.BytesTerminate(m_io.ReadBytes(1024), 0, false));
-                if (HeaderVersion > 0) {
-                    _recoveryDtbo = new SizeOffset(m_io, this, m_root);
+                _id = m_io.ReadBytes(32);
+                _extraCmdline = KaitaiStream.BytesTerminate(m_io.ReadBytes(1024), 0, false);
+                if ( ((HeaderVersion == 1) || (HeaderVersion == 2)) ) {
+                    _lenRecoveryDtbo = m_io.ReadU4le();
                 }
-                if (HeaderVersion > 0) {
-                    _bootHeaderSize = m_io.ReadU4le();
+                if ( ((HeaderVersion == 1) || (HeaderVersion == 2)) ) {
+                    _ofsRecoveryDtbo = m_io.ReadU8le();
                 }
-                if (HeaderVersion > 1) {
-                    _dtb = new LoadLong(m_io, this, m_root);
+                if ( ((HeaderVersion == 1) || (HeaderVersion == 2)) ) {
+                    _lenHeader = m_io.ReadU4le();
                 }
-            }
-            private bool f_base;
-            private int _base;
-
-            /// <summary>
-            /// base loading address
-            /// </summary>
-            public int Base
-            {
-                get
-                {
-                    if (f_base)
-                        return _base;
-                    f_base = true;
-                    _base = (int) (Kernel.Addr - 32768);
-                    return _base;
+                if (HeaderVersion == 2) {
+                    _lenDtb = m_io.ReadU4le();
                 }
-            }
-            private bool f_dtbImg;
-            private byte[] _dtbImg;
-            public byte[] DtbImg
-            {
-                get
-                {
-                    if (f_dtbImg)
-                        return _dtbImg;
-                    f_dtbImg = true;
-                    if ( ((HeaderVersion > 1) && (Dtb.Size > 0)) ) {
-                        long _pos = m_io.Pos;
-                        m_io.Seek((((((((PageSize + Kernel.Size) + Ramdisk.Size) + Second.Size) + RecoveryDtbo.Size) + PageSize) - 1) / PageSize) * PageSize);
-                        _dtbImg = m_io.ReadBytes(Dtb.Size);
-                        m_io.Seek(_pos);
+                if (HeaderVersion == 2) {
+                    _dtbAddr = m_io.ReadU8le();
+                }
+                _headerPadding = m_io.ReadBytes(PageSize - M_Io.Pos);
+                _kernelImg = new PaddedPart(LenKernel, PageSize, m_io, this, m_root);
+                _ramdiskImg = new PaddedPart(LenRamdisk, PageSize, m_io, this, m_root);
+                _secondImg = new PaddedPart(LenSecond, PageSize, m_io, this, m_root);
+                if (HeaderVersion > 8) {
+                    _dtImg = new PaddedPart(HeaderVersion, PageSize, m_io, this, m_root);
+                }
+                if ( (( ((HeaderVersion == 1) || (HeaderVersion == 2)) ) && (LenRecoveryDtbo != 0)) ) {
+                    _recoveryDtboOffsetCheck = m_io.ReadBytes(0);
+                    {
+                        byte[] M_ = _recoveryDtboOffsetCheck;
+                        if (!(M_Io.Pos == OfsRecoveryDtbo))
+                        {
+                            throw new ValidationExprError(_recoveryDtboOffsetCheck, m_io, "/types/body_v0_v1_v2/seq/24");
+                        }
                     }
-                    return _dtbImg;
+                }
+                if ( ((HeaderVersion == 1) || (HeaderVersion == 2)) ) {
+                    _recoveryDtboImg = new PaddedPart(LenRecoveryDtbo, PageSize, m_io, this, m_root);
+                }
+                if (HeaderVersion == 2) {
+                    _dtbImg = new PaddedPart(LenDtb, PageSize, m_io, this, m_root);
                 }
             }
-            private bool f_dtbOffset;
-            private int? _dtbOffset;
-
-            /// <summary>
-            /// dtb offset from base
-            /// </summary>
-            public int? DtbOffset
-            {
-                get
-                {
-                    if (f_dtbOffset)
-                        return _dtbOffset;
-                    f_dtbOffset = true;
-                    if (HeaderVersion > 1) {
-                        _dtbOffset = (int) ((Dtb.Addr > 0 ? Dtb.Addr - Base : 0));
-                    }
-                    return _dtbOffset;
-                }
-            }
-            private bool f_kernelImg;
-            private byte[] _kernelImg;
-            public byte[] KernelImg
-            {
-                get
-                {
-                    if (f_kernelImg)
-                        return _kernelImg;
-                    f_kernelImg = true;
-                    long _pos = m_io.Pos;
-                    m_io.Seek(PageSize);
-                    _kernelImg = m_io.ReadBytes(Kernel.Size);
-                    m_io.Seek(_pos);
-                    return _kernelImg;
-                }
-            }
-            private bool f_kernelOffset;
-            private int _kernelOffset;
-
-            /// <summary>
-            /// kernel offset from base
-            /// </summary>
-            public int KernelOffset
-            {
-                get
-                {
-                    if (f_kernelOffset)
-                        return _kernelOffset;
-                    f_kernelOffset = true;
-                    _kernelOffset = (int) (Kernel.Addr - Base);
-                    return _kernelOffset;
-                }
-            }
-            private bool f_ramdiskImg;
-            private byte[] _ramdiskImg;
-            public byte[] RamdiskImg
-            {
-                get
-                {
-                    if (f_ramdiskImg)
-                        return _ramdiskImg;
-                    f_ramdiskImg = true;
-                    if (Ramdisk.Size > 0) {
-                        long _pos = m_io.Pos;
-                        m_io.Seek(((((PageSize + Kernel.Size) + PageSize) - 1) / PageSize) * PageSize);
-                        _ramdiskImg = m_io.ReadBytes(Ramdisk.Size);
-                        m_io.Seek(_pos);
-                    }
-                    return _ramdiskImg;
-                }
-            }
-            private bool f_ramdiskOffset;
-            private int _ramdiskOffset;
-
-            /// <summary>
-            /// ramdisk offset from base
-            /// </summary>
-            public int RamdiskOffset
-            {
-                get
-                {
-                    if (f_ramdiskOffset)
-                        return _ramdiskOffset;
-                    f_ramdiskOffset = true;
-                    _ramdiskOffset = (int) ((Ramdisk.Addr > 0 ? Ramdisk.Addr - Base : 0));
-                    return _ramdiskOffset;
-                }
-            }
-            private bool f_recoveryDtboImg;
-            private byte[] _recoveryDtboImg;
-            public byte[] RecoveryDtboImg
-            {
-                get
-                {
-                    if (f_recoveryDtboImg)
-                        return _recoveryDtboImg;
-                    f_recoveryDtboImg = true;
-                    if ( ((HeaderVersion > 0) && (RecoveryDtbo.Size > 0)) ) {
-                        long _pos = m_io.Pos;
-                        m_io.Seek(RecoveryDtbo.Offset);
-                        _recoveryDtboImg = m_io.ReadBytes(RecoveryDtbo.Size);
-                        m_io.Seek(_pos);
-                    }
-                    return _recoveryDtboImg;
-                }
-            }
-            private bool f_secondImg;
-            private byte[] _secondImg;
-            public byte[] SecondImg
-            {
-                get
-                {
-                    if (f_secondImg)
-                        return _secondImg;
-                    f_secondImg = true;
-                    if (Second.Size > 0) {
-                        long _pos = m_io.Pos;
-                        m_io.Seek((((((PageSize + Kernel.Size) + Ramdisk.Size) + PageSize) - 1) / PageSize) * PageSize);
-                        _secondImg = m_io.ReadBytes(Second.Size);
-                        m_io.Seek(_pos);
-                    }
-                    return _secondImg;
-                }
-            }
-            private bool f_secondOffset;
-            private int _secondOffset;
-
-            /// <summary>
-            /// 2nd bootloader offset from base
-            /// </summary>
-            public int SecondOffset
-            {
-                get
-                {
-                    if (f_secondOffset)
-                        return _secondOffset;
-                    f_secondOffset = true;
-                    _secondOffset = (int) ((Second.Addr > 0 ? Second.Addr - Base : 0));
-                    return _secondOffset;
-                }
-            }
-            private bool f_tagsOffset;
-            private int _tagsOffset;
-
-            /// <summary>
-            /// tags offset from base
-            /// </summary>
-            public int TagsOffset
-            {
-                get
-                {
-                    if (f_tagsOffset)
-                        return _tagsOffset;
-                    f_tagsOffset = true;
-                    _tagsOffset = (int) (TagsLoad - Base);
-                    return _tagsOffset;
-                }
-            }
-            private Load _kernel;
-            private Load _ramdisk;
-            private Load _second;
-            private uint _tagsLoad;
+            private uint _lenKernel;
+            private uint _kernelAddr;
+            private uint _lenRamdisk;
+            private uint _ramdiskAddr;
+            private uint _lenSecond;
+            private uint _secondAddr;
+            private uint _tagsAddr;
             private uint _pageSize;
             private uint _headerVersion;
             private OsVersion _osVersion;
             private string _name;
             private string _cmdline;
-            private byte[] _sha;
-            private string _extraCmdline;
-            private SizeOffset _recoveryDtbo;
-            private uint? _bootHeaderSize;
-            private LoadLong _dtb;
+            private byte[] _id;
+            private byte[] _extraCmdline;
+            private uint? _lenRecoveryDtbo;
+            private ulong? _ofsRecoveryDtbo;
+            private uint? _lenHeader;
+            private uint? _lenDtb;
+            private ulong? _dtbAddr;
+            private byte[] _headerPadding;
+            private PaddedPart _kernelImg;
+            private PaddedPart _ramdiskImg;
+            private PaddedPart _secondImg;
+            private PaddedPart _dtImg;
+            private byte[] _recoveryDtboOffsetCheck;
+            private PaddedPart _recoveryDtboImg;
+            private PaddedPart _dtbImg;
             private AndroidImg m_root;
             private AndroidImg m_parent;
-            public Load Kernel { get { return _kernel; } }
-            public Load Ramdisk { get { return _ramdisk; } }
-            public Load Second { get { return _second; } }
-            public uint TagsLoad { get { return _tagsLoad; } }
+            public uint LenKernel { get { return _lenKernel; } }
+            public uint KernelAddr { get { return _kernelAddr; } }
+            public uint LenRamdisk { get { return _lenRamdisk; } }
+            public uint RamdiskAddr { get { return _ramdiskAddr; } }
+            public uint LenSecond { get { return _lenSecond; } }
+            public uint SecondAddr { get { return _secondAddr; } }
+            public uint TagsAddr { get { return _tagsAddr; } }
+
+            /// <summary>
+            /// The header and each part start at a multiple of the page size, as
+            /// the [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#69)
+            /// says (&quot;all entities are page_size aligned in flash&quot;).
+            /// </summary>
             public uint PageSize { get { return _pageSize; } }
+
+            /// <summary>
+            /// Header version (0, 1 or 2). In the variant with a device tree image
+            /// (`dt_img`), this field contains the size of that image (`dt_size`)
+            /// instead. This Kaitai Struct implementation takes values above 8 as
+            /// such a size.
+            /// </summary>
             public uint HeaderVersion { get { return _headerVersion; } }
+
+            /// <summary>
+            /// OS version (`major`.`minor`.`patch`) and security patch level
+            /// (`year`-`month`), packed into 32 bits as the
+            /// [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#99)
+            /// describes.
+            /// 
+            /// `os_version` is zero if `mkbootimg.py` is given neither an OS
+            /// version nor a patch level (both
+            /// [default to 0](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#528)).
+            /// </summary>
             public OsVersion OsVersion { get { return _osVersion; } }
             public string Name { get { return _name; } }
             public string Cmdline { get { return _cmdline; } }
-            public byte[] Sha { get { return _sha; } }
-            public string ExtraCmdline { get { return _extraCmdline; } }
-            public SizeOffset RecoveryDtbo { get { return _recoveryDtbo; } }
-            public uint? BootHeaderSize { get { return _bootHeaderSize; } }
-            public LoadLong Dtb { get { return _dtb; } }
+
+            /// <summary>
+            /// AOSP's `mkbootimg.py`
+            /// [stores a SHA-1 hash](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#229)
+            /// of all parts and their sizes in this field. The hash is padded with
+            /// zeros to 32 bytes.
+            /// 
+            /// Other tools may store something else. The
+            /// [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#121)
+            /// lists &quot;timestamp / checksum / sha1 / etc&quot;, and osm0sis's `mkbootimg`
+            /// can store a
+            /// [SHA-256 hash](https://github.com/osm0sis/mkbootimg/blob/2375c167cbcb10d1ea2c357b7f0a90625462f9be/mkbootimg.c#L150)
+            /// instead.
+            /// </summary>
+            public byte[] Id { get { return _id; } }
+
+            /// <summary>
+            /// Continuation of `cmdline`. Only the bytes before the first null byte
+            /// are kept, or all 1024 bytes if there is none.
+            /// 
+            /// It's read as bytes and not as text because some images have
+            /// non-ASCII bytes in this field. For example, TWRP images for the
+            /// recovery partition of the Barnes &amp; Noble Nook Tablet, such as
+            /// [`twrp-3.0.0-0-acclaim.img`](https://dl.twrp.me/acclaim/twrp-3.0.0-0-acclaim.img.html)
+            /// ([archived image](https://web.archive.org/web/20261210185130/https://dl.twrp.me/acclaim/twrp-3.0.0-0-acclaim.img)),
+            /// have 1024 `FF` bytes in this field. The field was
+            /// [added in 2013](https://android.googlesource.com/platform/system/core/+/d35ce3563b4d86702cec4c8f7031fb8a1c55cac2%5E%21/);
+            /// before that, these bytes were part of the padding after the header.
+            /// </summary>
+            public byte[] ExtraCmdline { get { return _extraCmdline; } }
+            public uint? LenRecoveryDtbo { get { return _lenRecoveryDtbo; } }
+            public ulong? OfsRecoveryDtbo { get { return _ofsRecoveryDtbo; } }
+            public uint? LenHeader { get { return _lenHeader; } }
+            public uint? LenDtb { get { return _lenDtb; } }
+            public ulong? DtbAddr { get { return _dtbAddr; } }
+            public byte[] HeaderPadding { get { return _headerPadding; } }
+            public PaddedPart KernelImg { get { return _kernelImg; } }
+            public PaddedPart RamdiskImg { get { return _ramdiskImg; } }
+            public PaddedPart SecondImg { get { return _secondImg; } }
+
+            /// <summary>
+            /// Device tree image, e.g. a Qualcomm
+            /// [`QCDT`](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/platform/msm_shared/include/dev_tree.h#L37)
+            /// or a Samsung [`DTBH`](https://github.com/LineageOS/android_hardware_samsung/blob/66790eac14548304f400261bdd4fa9659b141a9c/dtbhtool/dtbimg.c#L285)
+            /// table. For example, the TWRP image
+            /// [`twrp-3.0.0-0-hima.img`](https://dl.twrp.me/hima/twrp-3.0.0-0-hima.img.html)
+            /// ([archived image](https://web.archive.org/web/20261211152406/https://dl.twrp.me/hima/twrp-3.0.0-0-hima.img))
+            /// for the HTC One M9 has a `QCDT` table.
+            /// 
+            /// Images with this field use a variant of the version 0 header, which
+            /// has the size of the device tree image (`dt_size`) in place of
+            /// `header_version`. Qualcomm's LK bootloader
+            /// [declares `dt_size`](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/app/aboot/bootimg.h#L60-66)
+            /// when built without `OSVERSION_IN_BOOTIMAGE`, and it
+            /// [reads the device tree image right after the second stage](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/app/aboot/aboot.c#L2038).
+            /// [`mkbootimg.py --dt`](https://github.com/LineageOS/android_system_tools_mkbootimg/blob/68697756a3ad6a2f123534b21ad55b9d4a97f0b5/mkbootimg.py#L222)
+            /// of LineageOS 22.2 and osm0sis's
+            /// [`mkbootimg --dt`](https://github.com/osm0sis/mkbootimg/blob/2375c167cbcb10d1ea2c357b7f0a90625462f9be/mkbootimg.c#L446)
+            /// write this variant.
+            /// </summary>
+            public PaddedPart DtImg { get { return _dtImg; } }
+            public byte[] RecoveryDtboOffsetCheck { get { return _recoveryDtboOffsetCheck; } }
+
+            /// <summary>
+            /// Recovery DTBO or ACPIO image: a device tree or ACPI overlay image.
+            /// Recovery images of non-A/B devices need it, as the
+            /// [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#157)
+            /// says. When such a device boots into recovery, the bootloader
+            /// [can load this overlay](https://source.android.com/docs/core/architecture/bootloader/recovery-images).
+            /// </summary>
+            public PaddedPart RecoveryDtboImg { get { return _recoveryDtboImg; } }
+            public PaddedPart DtbImg { get { return _dtbImg; } }
             public AndroidImg M_Root { get { return m_root; } }
             public AndroidImg M_Parent { get { return m_parent; } }
         }
@@ -364,32 +310,22 @@ namespace Kaitai
                 __raw_header = m_io.ReadBytes(4096 - 8);
                 var io___raw_header = new KaitaiStream(__raw_header);
                 _header = new HeaderV3V4(io___raw_header, this, m_root);
-                _kernelImg = m_io.ReadBytes(Header.LenKernel);
-                _kernelPadding = m_io.ReadBytes(KaitaiStream.Mod(4096 - KaitaiStream.Mod(Header.LenKernel, 4096), 4096));
-                _ramdiskImg = m_io.ReadBytes(Header.LenRamdisk);
-                _ramdiskPadding = m_io.ReadBytes(KaitaiStream.Mod(4096 - KaitaiStream.Mod(Header.LenRamdisk, 4096), 4096));
+                _kernelImg = new PaddedPart(Header.LenKernel, 4096, m_io, this, m_root);
+                _ramdiskImg = new PaddedPart(Header.LenRamdisk, 4096, m_io, this, m_root);
                 if (Header.HeaderVersion > 3) {
-                    _bootSignature = m_io.ReadBytes(Header.LenSignature);
-                }
-                if (Header.HeaderVersion > 3) {
-                    _bootSignaturePadding = m_io.ReadBytes(KaitaiStream.Mod(4096 - KaitaiStream.Mod(Header.LenSignature, 4096), 4096));
+                    _bootSignature = new PaddedPart(Header.LenSignature, 4096, m_io, this, m_root);
                 }
             }
             private HeaderV3V4 _header;
-            private byte[] _kernelImg;
-            private byte[] _kernelPadding;
-            private byte[] _ramdiskImg;
-            private byte[] _ramdiskPadding;
-            private byte[] _bootSignature;
-            private byte[] _bootSignaturePadding;
+            private PaddedPart _kernelImg;
+            private PaddedPart _ramdiskImg;
+            private PaddedPart _bootSignature;
             private AndroidImg m_root;
             private AndroidImg m_parent;
             private byte[] __raw_header;
             public HeaderV3V4 Header { get { return _header; } }
-            public byte[] KernelImg { get { return _kernelImg; } }
-            public byte[] KernelPadding { get { return _kernelPadding; } }
-            public byte[] RamdiskImg { get { return _ramdiskImg; } }
-            public byte[] RamdiskPadding { get { return _ramdiskPadding; } }
+            public PaddedPart KernelImg { get { return _kernelImg; } }
+            public PaddedPart RamdiskImg { get { return _ramdiskImg; } }
 
             /// <summary>
             /// Boot signature declared in the header.
@@ -413,8 +349,7 @@ namespace Kaitai
             /// [declares no boot signature](https://android.googlesource.com/platform/system/tools/mkbootimg/+/6cb944b82c819b691bc21d8228e155f1db07a446/mkbootimg.py#136)
             /// in unsigned images.
             /// </summary>
-            public byte[] BootSignature { get { return _bootSignature; } }
-            public byte[] BootSignaturePadding { get { return _bootSignaturePadding; } }
+            public PaddedPart BootSignature { get { return _bootSignature; } }
             public AndroidImg M_Root { get { return m_root; } }
             public AndroidImg M_Parent { get { return m_parent; } }
             public byte[] M_RawHeader { get { return __raw_header; } }
@@ -481,60 +416,6 @@ namespace Kaitai
             public uint? LenSignature { get { return _lenSignature; } }
             public AndroidImg M_Root { get { return m_root; } }
             public AndroidImg.BodyV3V4 M_Parent { get { return m_parent; } }
-        }
-        public partial class Load : KaitaiStruct
-        {
-            public static Load FromFile(string fileName)
-            {
-                return new Load(new KaitaiStream(fileName));
-            }
-
-            public Load(KaitaiStream p__io, AndroidImg.BodyV0V1V2 p__parent = null, AndroidImg p__root = null) : base(p__io)
-            {
-                m_parent = p__parent;
-                m_root = p__root;
-                _read();
-            }
-            private void _read()
-            {
-                _size = m_io.ReadU4le();
-                _addr = m_io.ReadU4le();
-            }
-            private uint _size;
-            private uint _addr;
-            private AndroidImg m_root;
-            private AndroidImg.BodyV0V1V2 m_parent;
-            public uint Size { get { return _size; } }
-            public uint Addr { get { return _addr; } }
-            public AndroidImg M_Root { get { return m_root; } }
-            public AndroidImg.BodyV0V1V2 M_Parent { get { return m_parent; } }
-        }
-        public partial class LoadLong : KaitaiStruct
-        {
-            public static LoadLong FromFile(string fileName)
-            {
-                return new LoadLong(new KaitaiStream(fileName));
-            }
-
-            public LoadLong(KaitaiStream p__io, AndroidImg.BodyV0V1V2 p__parent = null, AndroidImg p__root = null) : base(p__io)
-            {
-                m_parent = p__parent;
-                m_root = p__root;
-                _read();
-            }
-            private void _read()
-            {
-                _size = m_io.ReadU4le();
-                _addr = m_io.ReadU8le();
-            }
-            private uint _size;
-            private ulong _addr;
-            private AndroidImg m_root;
-            private AndroidImg.BodyV0V1V2 m_parent;
-            public uint Size { get { return _size; } }
-            public ulong Addr { get { return _addr; } }
-            public AndroidImg M_Root { get { return m_root; } }
-            public AndroidImg.BodyV0V1V2 M_Parent { get { return m_parent; } }
         }
         public partial class OsVersion : KaitaiStruct
         {
@@ -630,32 +511,33 @@ namespace Kaitai
             public AndroidImg M_Root { get { return m_root; } }
             public KaitaiStruct M_Parent { get { return m_parent; } }
         }
-        public partial class SizeOffset : KaitaiStruct
+        public partial class PaddedPart : KaitaiStruct
         {
-            public static SizeOffset FromFile(string fileName)
-            {
-                return new SizeOffset(new KaitaiStream(fileName));
-            }
-
-            public SizeOffset(KaitaiStream p__io, AndroidImg.BodyV0V1V2 p__parent = null, AndroidImg p__root = null) : base(p__io)
+            public PaddedPart(uint p_lenData, uint p_pageSize, KaitaiStream p__io, KaitaiStruct p__parent = null, AndroidImg p__root = null) : base(p__io)
             {
                 m_parent = p__parent;
                 m_root = p__root;
+                _lenData = p_lenData;
+                _pageSize = p_pageSize;
                 _read();
             }
             private void _read()
             {
-                _size = m_io.ReadU4le();
-                _offset = m_io.ReadU8le();
+                _data = m_io.ReadBytes(LenData);
+                _padding = m_io.ReadBytes(KaitaiStream.Mod(PageSize - KaitaiStream.Mod(LenData, PageSize), PageSize));
             }
-            private uint _size;
-            private ulong _offset;
+            private byte[] _data;
+            private byte[] _padding;
+            private uint _lenData;
+            private uint _pageSize;
             private AndroidImg m_root;
-            private AndroidImg.BodyV0V1V2 m_parent;
-            public uint Size { get { return _size; } }
-            public ulong Offset { get { return _offset; } }
+            private KaitaiStruct m_parent;
+            public byte[] Data { get { return _data; } }
+            public byte[] Padding { get { return _padding; } }
+            public uint LenData { get { return _lenData; } }
+            public uint PageSize { get { return _pageSize; } }
             public AndroidImg M_Root { get { return m_root; } }
-            public AndroidImg.BodyV0V1V2 M_Parent { get { return m_parent; } }
+            public KaitaiStruct M_Parent { get { return m_parent; } }
         }
         private bool f_headerVersion;
         private uint _headerVersion;
@@ -669,9 +551,12 @@ namespace Kaitai
                 long _pos = m_io.Pos;
                 m_io.Seek(40);
                 _headerVersion = m_io.ReadU4le();
-                if (!(_headerVersion <= 4))
                 {
-                    throw new ValidationGreaterThanError(4, _headerVersion, m_io, "/instances/header_version");
+                    uint M_ = _headerVersion;
+                    if (!( ((M_ <= 4) || (M_ > 8)) ))
+                    {
+                        throw new ValidationExprError(_headerVersion, m_io, "/instances/header_version");
+                    }
                 }
                 m_io.Seek(_pos);
                 return _headerVersion;

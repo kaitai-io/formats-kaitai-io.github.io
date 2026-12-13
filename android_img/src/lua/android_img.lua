@@ -5,7 +5,6 @@
 local class = require("class")
 require("kaitaistruct")
 local str_decode = require("string_decode")
-local utils = require("utils")
 local stringstream = require("string_stream")
 
 -- 
@@ -21,9 +20,15 @@ local stringstream = require("string_stream")
 -- separate vendor boot image, which this Kaitai Struct implementation doesn't
 -- parse. Version 4 can declare a boot signature in the header.
 -- 
--- For versions 3 and 4, parsing ends where the parts declared in the header end,
--- so the image can be carved out of a partition dump. Data appended after
--- these parts isn't read, for example:
+-- Some images use a variant of the version 0 header. In place of the header
+-- version, this variant contains the size (`dt_size`) of a device tree image,
+-- which is stored after the other parts. Qualcomm's LK bootloader reads this
+-- variant if built without the `OSVERSION_IN_BOOTIMAGE` build option, and
+-- tools such as `mkbootimg.py` of LineageOS 22.2 (with `--dt`) write it.
+-- 
+-- Each part is padded to a whole page. Parsing stops after the padding of the
+-- last part that the header declares, so the image can be carved out of a
+-- partition dump. Data appended after the image isn't read, for example:
 -- 
 -- * the 16 KiB boot signature that Generic Kernel Image (GKI) certification
 --   [appends](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/gki/certify_bootimg.py#79)
@@ -46,7 +51,7 @@ function AndroidImg:_read()
   if not(self.magic == "\065\078\068\082\079\073\068\033") then
     error("not equal, expected " .. "\065\078\068\082\079\073\068\033" .. ", but got " .. self.magic)
   end
-  local _on = self.header_version < 3
+  local _on =  ((self.header_version < 3) or (self.header_version > 8)) 
   if _on == true then
     self.body = AndroidImg.BodyV0V1V2(self._io, self, self._root)
   else
@@ -63,8 +68,9 @@ function AndroidImg.property.header_version:get()
   local _pos = self._io:pos()
   self._io:seek(40)
   self._m_header_version = self._io:read_u4le()
-  if not(self._m_header_version <= 4) then
-    error("ValidationGreaterThanError")
+  local _ = self._m_header_version
+  if not( ((_ <= 4) or (_ > 8)) ) then
+    error("ValidationExprError")
   end
   self._io:seek(_pos)
   return self._m_header_version
@@ -81,175 +87,127 @@ function AndroidImg.BodyV0V1V2:_init(io, parent, root)
 end
 
 function AndroidImg.BodyV0V1V2:_read()
-  self.kernel = AndroidImg.Load(self._io, self, self._root)
-  self.ramdisk = AndroidImg.Load(self._io, self, self._root)
-  self.second = AndroidImg.Load(self._io, self, self._root)
-  self.tags_load = self._io:read_u4le()
+  self.len_kernel = self._io:read_u4le()
+  self.kernel_addr = self._io:read_u4le()
+  self.len_ramdisk = self._io:read_u4le()
+  self.ramdisk_addr = self._io:read_u4le()
+  self.len_second = self._io:read_u4le()
+  self.second_addr = self._io:read_u4le()
+  self.tags_addr = self._io:read_u4le()
   self.page_size = self._io:read_u4le()
+  if not( ((self.page_size == 2048) or (self.page_size == 4096) or (self.page_size == 8192) or (self.page_size == 16384) or (self.page_size == 32768) or (self.page_size == 65536) or (self.page_size == 131072)) ) then
+    error("ValidationNotAnyOfError")
+  end
   self.header_version = self._io:read_u4le()
   self.os_version = AndroidImg.OsVersion(self._io, self, self._root)
   self.name = str_decode.decode(KaitaiStream.bytes_terminate(self._io:read_bytes(16), 0, false), "ASCII")
   self.cmdline = str_decode.decode(KaitaiStream.bytes_terminate(self._io:read_bytes(512), 0, false), "ASCII")
-  self.sha = self._io:read_bytes(32)
-  self.extra_cmdline = str_decode.decode(KaitaiStream.bytes_terminate(self._io:read_bytes(1024), 0, false), "ASCII")
-  if self.header_version > 0 then
-    self.recovery_dtbo = AndroidImg.SizeOffset(self._io, self, self._root)
+  self.id = self._io:read_bytes(32)
+  self.extra_cmdline = KaitaiStream.bytes_terminate(self._io:read_bytes(1024), 0, false)
+  if  ((self.header_version == 1) or (self.header_version == 2))  then
+    self.len_recovery_dtbo = self._io:read_u4le()
   end
-  if self.header_version > 0 then
-    self.boot_header_size = self._io:read_u4le()
+  if  ((self.header_version == 1) or (self.header_version == 2))  then
+    self.ofs_recovery_dtbo = self._io:read_u8le()
   end
-  if self.header_version > 1 then
-    self.dtb = AndroidImg.LoadLong(self._io, self, self._root)
+  if  ((self.header_version == 1) or (self.header_version == 2))  then
+    self.len_header = self._io:read_u4le()
+  end
+  if self.header_version == 2 then
+    self.len_dtb = self._io:read_u4le()
+  end
+  if self.header_version == 2 then
+    self.dtb_addr = self._io:read_u8le()
+  end
+  self.header_padding = self._io:read_bytes(self.page_size - self._io:pos())
+  self.kernel_img = AndroidImg.PaddedPart(self.len_kernel, self.page_size, self._io, self, self._root)
+  self.ramdisk_img = AndroidImg.PaddedPart(self.len_ramdisk, self.page_size, self._io, self, self._root)
+  self.second_img = AndroidImg.PaddedPart(self.len_second, self.page_size, self._io, self, self._root)
+  if self.header_version > 8 then
+    self.dt_img = AndroidImg.PaddedPart(self.header_version, self.page_size, self._io, self, self._root)
+  end
+  if  (( ((self.header_version == 1) or (self.header_version == 2)) ) and (self.len_recovery_dtbo ~= 0))  then
+    self.recovery_dtbo_offset_check = self._io:read_bytes(0)
+    local _ = self.recovery_dtbo_offset_check
+    if not(self._io:pos() == self.ofs_recovery_dtbo) then
+      error("ValidationExprError")
+    end
+  end
+  if  ((self.header_version == 1) or (self.header_version == 2))  then
+    self.recovery_dtbo_img = AndroidImg.PaddedPart(self.len_recovery_dtbo, self.page_size, self._io, self, self._root)
+  end
+  if self.header_version == 2 then
+    self.dtb_img = AndroidImg.PaddedPart(self.len_dtb, self.page_size, self._io, self, self._root)
   end
 end
 
 -- 
--- base loading address.
-AndroidImg.BodyV0V1V2.property.base = {}
-function AndroidImg.BodyV0V1V2.property.base:get()
-  if self._m_base ~= nil then
-    return self._m_base
-  end
-
-  self._m_base = self.kernel.addr - 32768
-  return self._m_base
-end
-
-AndroidImg.BodyV0V1V2.property.dtb_img = {}
-function AndroidImg.BodyV0V1V2.property.dtb_img:get()
-  if self._m_dtb_img ~= nil then
-    return self._m_dtb_img
-  end
-
-  if  ((self.header_version > 1) and (self.dtb.size > 0))  then
-    local _pos = self._io:pos()
-    self._io:seek(math.floor(((((((self.page_size + self.kernel.size) + self.ramdisk.size) + self.second.size) + self.recovery_dtbo.size) + self.page_size) - 1) / self.page_size) * self.page_size)
-    self._m_dtb_img = self._io:read_bytes(self.dtb.size)
-    self._io:seek(_pos)
-  end
-  return self._m_dtb_img
-end
-
+-- The header and each part start at a multiple of the page size, as
+-- the [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#69)
+-- says ("all entities are page_size aligned in flash").
 -- 
--- dtb offset from base.
-AndroidImg.BodyV0V1V2.property.dtb_offset = {}
-function AndroidImg.BodyV0V1V2.property.dtb_offset:get()
-  if self._m_dtb_offset ~= nil then
-    return self._m_dtb_offset
-  end
-
-  if self.header_version > 1 then
-    self._m_dtb_offset = utils.box_unwrap((self.dtb.addr > 0) and utils.box_wrap(self.dtb.addr - self.base) or (0))
-  end
-  return self._m_dtb_offset
-end
-
-AndroidImg.BodyV0V1V2.property.kernel_img = {}
-function AndroidImg.BodyV0V1V2.property.kernel_img:get()
-  if self._m_kernel_img ~= nil then
-    return self._m_kernel_img
-  end
-
-  local _pos = self._io:pos()
-  self._io:seek(self.page_size)
-  self._m_kernel_img = self._io:read_bytes(self.kernel.size)
-  self._io:seek(_pos)
-  return self._m_kernel_img
-end
-
+-- Header version (0, 1 or 2). In the variant with a device tree image
+-- (`dt_img`), this field contains the size of that image (`dt_size`)
+-- instead. This Kaitai Struct implementation takes values above 8 as
+-- such a size.
 -- 
--- kernel offset from base.
-AndroidImg.BodyV0V1V2.property.kernel_offset = {}
-function AndroidImg.BodyV0V1V2.property.kernel_offset:get()
-  if self._m_kernel_offset ~= nil then
-    return self._m_kernel_offset
-  end
-
-  self._m_kernel_offset = self.kernel.addr - self.base
-  return self._m_kernel_offset
-end
-
-AndroidImg.BodyV0V1V2.property.ramdisk_img = {}
-function AndroidImg.BodyV0V1V2.property.ramdisk_img:get()
-  if self._m_ramdisk_img ~= nil then
-    return self._m_ramdisk_img
-  end
-
-  if self.ramdisk.size > 0 then
-    local _pos = self._io:pos()
-    self._io:seek(math.floor((((self.page_size + self.kernel.size) + self.page_size) - 1) / self.page_size) * self.page_size)
-    self._m_ramdisk_img = self._io:read_bytes(self.ramdisk.size)
-    self._io:seek(_pos)
-  end
-  return self._m_ramdisk_img
-end
-
+-- OS version (`major`.`minor`.`patch`) and security patch level
+-- (`year`-`month`), packed into 32 bits as the
+-- [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#99)
+-- describes.
 -- 
--- ramdisk offset from base.
-AndroidImg.BodyV0V1V2.property.ramdisk_offset = {}
-function AndroidImg.BodyV0V1V2.property.ramdisk_offset:get()
-  if self._m_ramdisk_offset ~= nil then
-    return self._m_ramdisk_offset
-  end
-
-  self._m_ramdisk_offset = utils.box_unwrap((self.ramdisk.addr > 0) and utils.box_wrap(self.ramdisk.addr - self.base) or (0))
-  return self._m_ramdisk_offset
-end
-
-AndroidImg.BodyV0V1V2.property.recovery_dtbo_img = {}
-function AndroidImg.BodyV0V1V2.property.recovery_dtbo_img:get()
-  if self._m_recovery_dtbo_img ~= nil then
-    return self._m_recovery_dtbo_img
-  end
-
-  if  ((self.header_version > 0) and (self.recovery_dtbo.size > 0))  then
-    local _pos = self._io:pos()
-    self._io:seek(self.recovery_dtbo.offset)
-    self._m_recovery_dtbo_img = self._io:read_bytes(self.recovery_dtbo.size)
-    self._io:seek(_pos)
-  end
-  return self._m_recovery_dtbo_img
-end
-
-AndroidImg.BodyV0V1V2.property.second_img = {}
-function AndroidImg.BodyV0V1V2.property.second_img:get()
-  if self._m_second_img ~= nil then
-    return self._m_second_img
-  end
-
-  if self.second.size > 0 then
-    local _pos = self._io:pos()
-    self._io:seek(math.floor(((((self.page_size + self.kernel.size) + self.ramdisk.size) + self.page_size) - 1) / self.page_size) * self.page_size)
-    self._m_second_img = self._io:read_bytes(self.second.size)
-    self._io:seek(_pos)
-  end
-  return self._m_second_img
-end
-
+-- `os_version` is zero if `mkbootimg.py` is given neither an OS
+-- version nor a patch level (both
+-- [default to 0](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#528)).
 -- 
--- 2nd bootloader offset from base.
-AndroidImg.BodyV0V1V2.property.second_offset = {}
-function AndroidImg.BodyV0V1V2.property.second_offset:get()
-  if self._m_second_offset ~= nil then
-    return self._m_second_offset
-  end
-
-  self._m_second_offset = utils.box_unwrap((self.second.addr > 0) and utils.box_wrap(self.second.addr - self.base) or (0))
-  return self._m_second_offset
-end
-
+-- AOSP's `mkbootimg.py`
+-- [stores a SHA-1 hash](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#229)
+-- of all parts and their sizes in this field. The hash is padded with
+-- zeros to 32 bytes.
 -- 
--- tags offset from base.
-AndroidImg.BodyV0V1V2.property.tags_offset = {}
-function AndroidImg.BodyV0V1V2.property.tags_offset:get()
-  if self._m_tags_offset ~= nil then
-    return self._m_tags_offset
-  end
-
-  self._m_tags_offset = self.tags_load - self.base
-  return self._m_tags_offset
-end
-
+-- Other tools may store something else. The
+-- [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#121)
+-- lists "timestamp / checksum / sha1 / etc", and osm0sis's `mkbootimg`
+-- can store a
+-- [SHA-256 hash](https://github.com/osm0sis/mkbootimg/blob/2375c167cbcb10d1ea2c357b7f0a90625462f9be/mkbootimg.c#L150)
+-- instead.
+-- 
+-- Continuation of `cmdline`. Only the bytes before the first null byte
+-- are kept, or all 1024 bytes if there is none.
+-- 
+-- It's read as bytes and not as text because some images have
+-- non-ASCII bytes in this field. For example, TWRP images for the
+-- recovery partition of the Barnes & Noble Nook Tablet, such as
+-- [`twrp-3.0.0-0-acclaim.img`](https://dl.twrp.me/acclaim/twrp-3.0.0-0-acclaim.img.html)
+-- ([archived image](https://web.archive.org/web/20261210185130/https://dl.twrp.me/acclaim/twrp-3.0.0-0-acclaim.img)),
+-- have 1024 `FF` bytes in this field. The field was
+-- [added in 2013](https://android.googlesource.com/platform/system/core/+/d35ce3563b4d86702cec4c8f7031fb8a1c55cac2%5E%21/);
+-- before that, these bytes were part of the padding after the header.
+-- 
+-- Device tree image, e.g. a Qualcomm
+-- [`QCDT`](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/platform/msm_shared/include/dev_tree.h#L37)
+-- or a Samsung [`DTBH`](https://github.com/LineageOS/android_hardware_samsung/blob/66790eac14548304f400261bdd4fa9659b141a9c/dtbhtool/dtbimg.c#L285)
+-- table. For example, the TWRP image
+-- [`twrp-3.0.0-0-hima.img`](https://dl.twrp.me/hima/twrp-3.0.0-0-hima.img.html)
+-- ([archived image](https://web.archive.org/web/20261211152406/https://dl.twrp.me/hima/twrp-3.0.0-0-hima.img))
+-- for the HTC One M9 has a `QCDT` table.
+-- 
+-- Images with this field use a variant of the version 0 header, which
+-- has the size of the device tree image (`dt_size`) in place of
+-- `header_version`. Qualcomm's LK bootloader
+-- [declares `dt_size`](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/app/aboot/bootimg.h#L60-66)
+-- when built without `OSVERSION_IN_BOOTIMAGE`, and it
+-- [reads the device tree image right after the second stage](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/app/aboot/aboot.c#L2038).
+-- [`mkbootimg.py --dt`](https://github.com/LineageOS/android_system_tools_mkbootimg/blob/68697756a3ad6a2f123534b21ad55b9d4a97f0b5/mkbootimg.py#L222)
+-- of LineageOS 22.2 and osm0sis's
+-- [`mkbootimg --dt`](https://github.com/osm0sis/mkbootimg/blob/2375c167cbcb10d1ea2c357b7f0a90625462f9be/mkbootimg.c#L446)
+-- write this variant.
+-- 
+-- Recovery DTBO or ACPIO image: a device tree or ACPI overlay image.
+-- Recovery images of non-A/B devices need it, as the
+-- [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#157)
+-- says. When such a device boots into recovery, the bootloader
+-- [can load this overlay](https://source.android.com/docs/core/architecture/bootloader/recovery-images).
 
 -- 
 -- See also: Git tag "android-17.0.0_r2" (https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#218)
@@ -267,15 +225,10 @@ function AndroidImg.BodyV3V4:_read()
   self._raw_header = self._io:read_bytes(4096 - 8)
   local _io = KaitaiStream(stringstream(self._raw_header))
   self.header = AndroidImg.HeaderV3V4(_io, self, self._root)
-  self.kernel_img = self._io:read_bytes(self.header.len_kernel)
-  self.kernel_padding = self._io:read_bytes((4096 - self.header.len_kernel % 4096) % 4096)
-  self.ramdisk_img = self._io:read_bytes(self.header.len_ramdisk)
-  self.ramdisk_padding = self._io:read_bytes((4096 - self.header.len_ramdisk % 4096) % 4096)
+  self.kernel_img = AndroidImg.PaddedPart(self.header.len_kernel, 4096, self._io, self, self._root)
+  self.ramdisk_img = AndroidImg.PaddedPart(self.header.len_ramdisk, 4096, self._io, self, self._root)
   if self.header.header_version > 3 then
-    self.boot_signature = self._io:read_bytes(self.header.len_signature)
-  end
-  if self.header.header_version > 3 then
-    self.boot_signature_padding = self._io:read_bytes((4096 - self.header.len_signature % 4096) % 4096)
+    self.boot_signature = AndroidImg.PaddedPart(self.header.len_signature, 4096, self._io, self, self._root)
   end
 end
 
@@ -333,36 +286,6 @@ end
 -- [documented](https://source.android.com/docs/core/architecture/kernel/gki-android13-5_10-release-builds#boot-image-os-version-spl)
 -- for GKI releases. Device builds store the OS version and the security
 -- patch level in AVB properties instead.
-
-AndroidImg.Load = class.class(KaitaiStruct)
-
-function AndroidImg.Load:_init(io, parent, root)
-  KaitaiStruct._init(self, io)
-  self._parent = parent
-  self._root = root
-  self:_read()
-end
-
-function AndroidImg.Load:_read()
-  self.size = self._io:read_u4le()
-  self.addr = self._io:read_u4le()
-end
-
-
-AndroidImg.LoadLong = class.class(KaitaiStruct)
-
-function AndroidImg.LoadLong:_init(io, parent, root)
-  KaitaiStruct._init(self, io)
-  self._parent = parent
-  self._root = root
-  self:_read()
-end
-
-function AndroidImg.LoadLong:_read()
-  self.size = self._io:read_u4le()
-  self.addr = self._io:read_u8le()
-end
-
 
 AndroidImg.OsVersion = class.class(KaitaiStruct)
 
@@ -428,18 +351,20 @@ function AndroidImg.OsVersion.property.year:get()
 end
 
 
-AndroidImg.SizeOffset = class.class(KaitaiStruct)
+AndroidImg.PaddedPart = class.class(KaitaiStruct)
 
-function AndroidImg.SizeOffset:_init(io, parent, root)
+function AndroidImg.PaddedPart:_init(len_data, page_size, io, parent, root)
   KaitaiStruct._init(self, io)
   self._parent = parent
   self._root = root
+  self.len_data = len_data
+  self.page_size = page_size
   self:_read()
 end
 
-function AndroidImg.SizeOffset:_read()
-  self.size = self._io:read_u4le()
-  self.offset = self._io:read_u8le()
+function AndroidImg.PaddedPart:_read()
+  self.data = self._io:read_bytes(self.len_data)
+  self.padding = self._io:read_bytes((self.page_size - self.len_data % self.page_size) % self.page_size)
 end
 
 

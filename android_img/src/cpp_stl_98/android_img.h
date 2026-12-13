@@ -25,9 +25,15 @@ class android_img_t;
  * separate vendor boot image, which this Kaitai Struct implementation doesn't
  * parse. Version 4 can declare a boot signature in the header.
  * 
- * For versions 3 and 4, parsing ends where the parts declared in the header end,
- * so the image can be carved out of a partition dump. Data appended after
- * these parts isn't read, for example:
+ * Some images use a variant of the version 0 header. In place of the header
+ * version, this variant contains the size (`dt_size`) of a device tree image,
+ * which is stored after the other parts. Qualcomm's LK bootloader reads this
+ * variant if built without the `OSVERSION_IN_BOOTIMAGE` build option, and
+ * tools such as `mkbootimg.py` of LineageOS 22.2 (with `--dt`) write it.
+ * 
+ * Each part is padded to a whole page. Parsing stops after the padding of the
+ * last part that the header declares, so the image can be carved out of a
+ * partition dump. Data appended after the image isn't read, for example:
  * 
  * * the 16 KiB boot signature that Generic Kernel Image (GKI) certification
  *   [appends](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/gki/certify_bootimg.py#79)
@@ -44,10 +50,8 @@ public:
     class body_v0_v1_v2_t;
     class body_v3_v4_t;
     class header_v3_v4_t;
-    class load_t;
-    class load_long_t;
     class os_version_t;
-    class size_offset_t;
+    class padded_part_t;
 
     android_img_t(kaitai::kstream* p__io, kaitai::kstruct* p__parent = 0, android_img_t* p__root = 0);
 
@@ -72,187 +76,199 @@ public:
         ~body_v0_v1_v2_t();
 
     private:
-        bool f_base;
-        int32_t m_base;
+        uint32_t m_len_kernel;
+        uint32_t m_kernel_addr;
+        uint32_t m_len_ramdisk;
+        uint32_t m_ramdisk_addr;
+        uint32_t m_len_second;
+        uint32_t m_second_addr;
+        uint32_t m_tags_addr;
+        uint32_t m_page_size;
+        uint32_t m_header_version;
+        os_version_t* m_os_version;
+        std::string m_name;
+        std::string m_cmdline;
+        std::string m_id;
+        std::string m_extra_cmdline;
+        uint32_t m_len_recovery_dtbo;
+        bool n_len_recovery_dtbo;
 
     public:
-
-        /**
-         * base loading address
-         */
-        int32_t base();
+        bool _is_null_len_recovery_dtbo() { len_recovery_dtbo(); return n_len_recovery_dtbo; };
 
     private:
-        bool f_dtb_img;
-        std::string m_dtb_img;
-        bool n_dtb_img;
+        uint64_t m_ofs_recovery_dtbo;
+        bool n_ofs_recovery_dtbo;
 
     public:
-        bool _is_null_dtb_img() { dtb_img(); return n_dtb_img; };
+        bool _is_null_ofs_recovery_dtbo() { ofs_recovery_dtbo(); return n_ofs_recovery_dtbo; };
 
     private:
+        uint32_t m_len_header;
+        bool n_len_header;
 
     public:
-        std::string dtb_img();
+        bool _is_null_len_header() { len_header(); return n_len_header; };
 
     private:
-        bool f_dtb_offset;
-        int32_t m_dtb_offset;
-        bool n_dtb_offset;
+        uint32_t m_len_dtb;
+        bool n_len_dtb;
 
     public:
-        bool _is_null_dtb_offset() { dtb_offset(); return n_dtb_offset; };
+        bool _is_null_len_dtb() { len_dtb(); return n_len_dtb; };
 
     private:
+        uint64_t m_dtb_addr;
+        bool n_dtb_addr;
 
     public:
-
-        /**
-         * dtb offset from base
-         */
-        int32_t dtb_offset();
+        bool _is_null_dtb_addr() { dtb_addr(); return n_dtb_addr; };
 
     private:
-        bool f_kernel_img;
-        std::string m_kernel_img;
+        std::string m_header_padding;
+        padded_part_t* m_kernel_img;
+        padded_part_t* m_ramdisk_img;
+        padded_part_t* m_second_img;
+        padded_part_t* m_dt_img;
+        bool n_dt_img;
 
     public:
-        std::string kernel_img();
+        bool _is_null_dt_img() { dt_img(); return n_dt_img; };
 
     private:
-        bool f_kernel_offset;
-        int32_t m_kernel_offset;
+        std::string m_recovery_dtbo_offset_check;
+        bool n_recovery_dtbo_offset_check;
 
     public:
-
-        /**
-         * kernel offset from base
-         */
-        int32_t kernel_offset();
+        bool _is_null_recovery_dtbo_offset_check() { recovery_dtbo_offset_check(); return n_recovery_dtbo_offset_check; };
 
     private:
-        bool f_ramdisk_img;
-        std::string m_ramdisk_img;
-        bool n_ramdisk_img;
-
-    public:
-        bool _is_null_ramdisk_img() { ramdisk_img(); return n_ramdisk_img; };
-
-    private:
-
-    public:
-        std::string ramdisk_img();
-
-    private:
-        bool f_ramdisk_offset;
-        int32_t m_ramdisk_offset;
-
-    public:
-
-        /**
-         * ramdisk offset from base
-         */
-        int32_t ramdisk_offset();
-
-    private:
-        bool f_recovery_dtbo_img;
-        std::string m_recovery_dtbo_img;
+        padded_part_t* m_recovery_dtbo_img;
         bool n_recovery_dtbo_img;
 
     public:
         bool _is_null_recovery_dtbo_img() { recovery_dtbo_img(); return n_recovery_dtbo_img; };
 
     private:
+        padded_part_t* m_dtb_img;
+        bool n_dtb_img;
 
     public:
-        std::string recovery_dtbo_img();
-
-    private:
-        bool f_second_img;
-        std::string m_second_img;
-        bool n_second_img;
-
-    public:
-        bool _is_null_second_img() { second_img(); return n_second_img; };
-
-    private:
-
-    public:
-        std::string second_img();
-
-    private:
-        bool f_second_offset;
-        int32_t m_second_offset;
-
-    public:
-
-        /**
-         * 2nd bootloader offset from base
-         */
-        int32_t second_offset();
-
-    private:
-        bool f_tags_offset;
-        int32_t m_tags_offset;
-
-    public:
-
-        /**
-         * tags offset from base
-         */
-        int32_t tags_offset();
-
-    private:
-        load_t* m_kernel;
-        load_t* m_ramdisk;
-        load_t* m_second;
-        uint32_t m_tags_load;
-        uint32_t m_page_size;
-        uint32_t m_header_version;
-        os_version_t* m_os_version;
-        std::string m_name;
-        std::string m_cmdline;
-        std::string m_sha;
-        std::string m_extra_cmdline;
-        size_offset_t* m_recovery_dtbo;
-        bool n_recovery_dtbo;
-
-    public:
-        bool _is_null_recovery_dtbo() { recovery_dtbo(); return n_recovery_dtbo; };
-
-    private:
-        uint32_t m_boot_header_size;
-        bool n_boot_header_size;
-
-    public:
-        bool _is_null_boot_header_size() { boot_header_size(); return n_boot_header_size; };
-
-    private:
-        load_long_t* m_dtb;
-        bool n_dtb;
-
-    public:
-        bool _is_null_dtb() { dtb(); return n_dtb; };
+        bool _is_null_dtb_img() { dtb_img(); return n_dtb_img; };
 
     private:
         android_img_t* m__root;
         android_img_t* m__parent;
 
     public:
-        load_t* kernel() const { return m_kernel; }
-        load_t* ramdisk() const { return m_ramdisk; }
-        load_t* second() const { return m_second; }
-        uint32_t tags_load() const { return m_tags_load; }
+        uint32_t len_kernel() const { return m_len_kernel; }
+        uint32_t kernel_addr() const { return m_kernel_addr; }
+        uint32_t len_ramdisk() const { return m_len_ramdisk; }
+        uint32_t ramdisk_addr() const { return m_ramdisk_addr; }
+        uint32_t len_second() const { return m_len_second; }
+        uint32_t second_addr() const { return m_second_addr; }
+        uint32_t tags_addr() const { return m_tags_addr; }
+
+        /**
+         * The header and each part start at a multiple of the page size, as
+         * the [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#69)
+         * says ("all entities are page_size aligned in flash").
+         */
         uint32_t page_size() const { return m_page_size; }
+
+        /**
+         * Header version (0, 1 or 2). In the variant with a device tree image
+         * (`dt_img`), this field contains the size of that image (`dt_size`)
+         * instead. This Kaitai Struct implementation takes values above 8 as
+         * such a size.
+         */
         uint32_t header_version() const { return m_header_version; }
+
+        /**
+         * OS version (`major`.`minor`.`patch`) and security patch level
+         * (`year`-`month`), packed into 32 bits as the
+         * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#99)
+         * describes.
+         * 
+         * `os_version` is zero if `mkbootimg.py` is given neither an OS
+         * version nor a patch level (both
+         * [default to 0](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#528)).
+         */
         os_version_t* os_version() const { return m_os_version; }
         std::string name() const { return m_name; }
         std::string cmdline() const { return m_cmdline; }
-        std::string sha() const { return m_sha; }
+
+        /**
+         * AOSP's `mkbootimg.py`
+         * [stores a SHA-1 hash](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#229)
+         * of all parts and their sizes in this field. The hash is padded with
+         * zeros to 32 bytes.
+         * 
+         * Other tools may store something else. The
+         * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#121)
+         * lists "timestamp / checksum / sha1 / etc", and osm0sis's `mkbootimg`
+         * can store a
+         * [SHA-256 hash](https://github.com/osm0sis/mkbootimg/blob/2375c167cbcb10d1ea2c357b7f0a90625462f9be/mkbootimg.c#L150)
+         * instead.
+         */
+        std::string id() const { return m_id; }
+
+        /**
+         * Continuation of `cmdline`. Only the bytes before the first null byte
+         * are kept, or all 1024 bytes if there is none.
+         * 
+         * It's read as bytes and not as text because some images have
+         * non-ASCII bytes in this field. For example, TWRP images for the
+         * recovery partition of the Barnes & Noble Nook Tablet, such as
+         * [`twrp-3.0.0-0-acclaim.img`](https://dl.twrp.me/acclaim/twrp-3.0.0-0-acclaim.img.html)
+         * ([archived image](https://web.archive.org/web/20261210185130/https://dl.twrp.me/acclaim/twrp-3.0.0-0-acclaim.img)),
+         * have 1024 `FF` bytes in this field. The field was
+         * [added in 2013](https://android.googlesource.com/platform/system/core/+/d35ce3563b4d86702cec4c8f7031fb8a1c55cac2%5E%21/);
+         * before that, these bytes were part of the padding after the header.
+         */
         std::string extra_cmdline() const { return m_extra_cmdline; }
-        size_offset_t* recovery_dtbo() const { return m_recovery_dtbo; }
-        uint32_t boot_header_size() const { return m_boot_header_size; }
-        load_long_t* dtb() const { return m_dtb; }
+        uint32_t len_recovery_dtbo() const { return m_len_recovery_dtbo; }
+        uint64_t ofs_recovery_dtbo() const { return m_ofs_recovery_dtbo; }
+        uint32_t len_header() const { return m_len_header; }
+        uint32_t len_dtb() const { return m_len_dtb; }
+        uint64_t dtb_addr() const { return m_dtb_addr; }
+        std::string header_padding() const { return m_header_padding; }
+        padded_part_t* kernel_img() const { return m_kernel_img; }
+        padded_part_t* ramdisk_img() const { return m_ramdisk_img; }
+        padded_part_t* second_img() const { return m_second_img; }
+
+        /**
+         * Device tree image, e.g. a Qualcomm
+         * [`QCDT`](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/platform/msm_shared/include/dev_tree.h#L37)
+         * or a Samsung [`DTBH`](https://github.com/LineageOS/android_hardware_samsung/blob/66790eac14548304f400261bdd4fa9659b141a9c/dtbhtool/dtbimg.c#L285)
+         * table. For example, the TWRP image
+         * [`twrp-3.0.0-0-hima.img`](https://dl.twrp.me/hima/twrp-3.0.0-0-hima.img.html)
+         * ([archived image](https://web.archive.org/web/20261211152406/https://dl.twrp.me/hima/twrp-3.0.0-0-hima.img))
+         * for the HTC One M9 has a `QCDT` table.
+         * 
+         * Images with this field use a variant of the version 0 header, which
+         * has the size of the device tree image (`dt_size`) in place of
+         * `header_version`. Qualcomm's LK bootloader
+         * [declares `dt_size`](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/app/aboot/bootimg.h#L60-66)
+         * when built without `OSVERSION_IN_BOOTIMAGE`, and it
+         * [reads the device tree image right after the second stage](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/app/aboot/aboot.c#L2038).
+         * [`mkbootimg.py --dt`](https://github.com/LineageOS/android_system_tools_mkbootimg/blob/68697756a3ad6a2f123534b21ad55b9d4a97f0b5/mkbootimg.py#L222)
+         * of LineageOS 22.2 and osm0sis's
+         * [`mkbootimg --dt`](https://github.com/osm0sis/mkbootimg/blob/2375c167cbcb10d1ea2c357b7f0a90625462f9be/mkbootimg.c#L446)
+         * write this variant.
+         */
+        padded_part_t* dt_img() const { return m_dt_img; }
+        std::string recovery_dtbo_offset_check() const { return m_recovery_dtbo_offset_check; }
+
+        /**
+         * Recovery DTBO or ACPIO image: a device tree or ACPI overlay image.
+         * Recovery images of non-A/B devices need it, as the
+         * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#157)
+         * says. When such a device boots into recovery, the bootloader
+         * [can load this overlay](https://source.android.com/docs/core/architecture/bootloader/recovery-images).
+         */
+        padded_part_t* recovery_dtbo_img() const { return m_recovery_dtbo_img; }
+        padded_part_t* dtb_img() const { return m_dtb_img; }
         android_img_t* _root() const { return m__root; }
         android_img_t* _parent() const { return m__parent; }
     };
@@ -277,22 +293,13 @@ public:
 
     private:
         header_v3_v4_t* m_header;
-        std::string m_kernel_img;
-        std::string m_kernel_padding;
-        std::string m_ramdisk_img;
-        std::string m_ramdisk_padding;
-        std::string m_boot_signature;
+        padded_part_t* m_kernel_img;
+        padded_part_t* m_ramdisk_img;
+        padded_part_t* m_boot_signature;
         bool n_boot_signature;
 
     public:
         bool _is_null_boot_signature() { boot_signature(); return n_boot_signature; };
-
-    private:
-        std::string m_boot_signature_padding;
-        bool n_boot_signature_padding;
-
-    public:
-        bool _is_null_boot_signature_padding() { boot_signature_padding(); return n_boot_signature_padding; };
 
     private:
         android_img_t* m__root;
@@ -302,10 +309,8 @@ public:
 
     public:
         header_v3_v4_t* header() const { return m_header; }
-        std::string kernel_img() const { return m_kernel_img; }
-        std::string kernel_padding() const { return m_kernel_padding; }
-        std::string ramdisk_img() const { return m_ramdisk_img; }
-        std::string ramdisk_padding() const { return m_ramdisk_padding; }
+        padded_part_t* kernel_img() const { return m_kernel_img; }
+        padded_part_t* ramdisk_img() const { return m_ramdisk_img; }
 
         /**
          * Boot signature declared in the header.
@@ -329,8 +334,7 @@ public:
          * [declares no boot signature](https://android.googlesource.com/platform/system/tools/mkbootimg/+/6cb944b82c819b691bc21d8228e155f1db07a446/mkbootimg.py#136)
          * in unsigned images.
          */
-        std::string boot_signature() const { return m_boot_signature; }
-        std::string boot_signature_padding() const { return m_boot_signature_padding; }
+        padded_part_t* boot_signature() const { return m_boot_signature; }
         android_img_t* _root() const { return m__root; }
         android_img_t* _parent() const { return m__parent; }
         std::string _raw_header() const { return m__raw_header; }
@@ -395,58 +399,6 @@ public:
         android_img_t::body_v3_v4_t* _parent() const { return m__parent; }
     };
 
-    class load_t : public kaitai::kstruct {
-
-    public:
-
-        load_t(kaitai::kstream* p__io, android_img_t::body_v0_v1_v2_t* p__parent = 0, android_img_t* p__root = 0);
-
-    private:
-        void _read();
-        void _clean_up();
-
-    public:
-        ~load_t();
-
-    private:
-        uint32_t m_size;
-        uint32_t m_addr;
-        android_img_t* m__root;
-        android_img_t::body_v0_v1_v2_t* m__parent;
-
-    public:
-        uint32_t size() const { return m_size; }
-        uint32_t addr() const { return m_addr; }
-        android_img_t* _root() const { return m__root; }
-        android_img_t::body_v0_v1_v2_t* _parent() const { return m__parent; }
-    };
-
-    class load_long_t : public kaitai::kstruct {
-
-    public:
-
-        load_long_t(kaitai::kstream* p__io, android_img_t::body_v0_v1_v2_t* p__parent = 0, android_img_t* p__root = 0);
-
-    private:
-        void _read();
-        void _clean_up();
-
-    public:
-        ~load_long_t();
-
-    private:
-        uint32_t m_size;
-        uint64_t m_addr;
-        android_img_t* m__root;
-        android_img_t::body_v0_v1_v2_t* m__parent;
-
-    public:
-        uint32_t size() const { return m_size; }
-        uint64_t addr() const { return m_addr; }
-        android_img_t* _root() const { return m__root; }
-        android_img_t::body_v0_v1_v2_t* _parent() const { return m__parent; }
-    };
-
     class os_version_t : public kaitai::kstruct {
 
     public:
@@ -506,30 +458,34 @@ public:
         kaitai::kstruct* _parent() const { return m__parent; }
     };
 
-    class size_offset_t : public kaitai::kstruct {
+    class padded_part_t : public kaitai::kstruct {
 
     public:
 
-        size_offset_t(kaitai::kstream* p__io, android_img_t::body_v0_v1_v2_t* p__parent = 0, android_img_t* p__root = 0);
+        padded_part_t(uint32_t p_len_data, uint32_t p_page_size, kaitai::kstream* p__io, kaitai::kstruct* p__parent = 0, android_img_t* p__root = 0);
 
     private:
         void _read();
         void _clean_up();
 
     public:
-        ~size_offset_t();
+        ~padded_part_t();
 
     private:
-        uint32_t m_size;
-        uint64_t m_offset;
+        std::string m_data;
+        std::string m_padding;
+        uint32_t m_len_data;
+        uint32_t m_page_size;
         android_img_t* m__root;
-        android_img_t::body_v0_v1_v2_t* m__parent;
+        kaitai::kstruct* m__parent;
 
     public:
-        uint32_t size() const { return m_size; }
-        uint64_t offset() const { return m_offset; }
+        std::string data() const { return m_data; }
+        std::string padding() const { return m_padding; }
+        uint32_t len_data() const { return m_len_data; }
+        uint32_t page_size() const { return m_page_size; }
         android_img_t* _root() const { return m__root; }
-        android_img_t::body_v0_v1_v2_t* _parent() const { return m__parent; }
+        kaitai::kstruct* _parent() const { return m__parent; }
     };
 
 private:

@@ -20,9 +20,15 @@ end
 # separate vendor boot image, which this Kaitai Struct implementation doesn't
 # parse. Version 4 can declare a boot signature in the header.
 # 
-# For versions 3 and 4, parsing ends where the parts declared in the header end,
-# so the image can be carved out of a partition dump. Data appended after
-# these parts isn't read, for example:
+# Some images use a variant of the version 0 header. In place of the header
+# version, this variant contains the size (`dt_size`) of a device tree image,
+# which is stored after the other parts. Qualcomm's LK bootloader reads this
+# variant if built without the `OSVERSION_IN_BOOTIMAGE` build option, and
+# tools such as `mkbootimg.py` of LineageOS 22.2 (with `--dt`) write it.
+# 
+# Each part is padded to a whole page. Parsing stops after the padding of the
+# last part that the header declares, so the image can be carved out of a
+# partition dump. Data appended after the image isn't read, for example:
 # 
 # * the 16 KiB boot signature that Generic Kernel Image (GKI) certification
 #   [appends](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/gki/certify_bootimg.py#79)
@@ -40,7 +46,7 @@ class AndroidImg < Kaitai::Struct::Struct
   def _read
     @magic = @_io.read_bytes(8)
     raise Kaitai::Struct::ValidationNotEqualError.new([65, 78, 68, 82, 79, 73, 68, 33].pack('C*'), @magic, @_io, "/seq/0") if not @magic == [65, 78, 68, 82, 79, 73, 68, 33].pack('C*')
-    case header_version < 3
+    case  ((header_version < 3) || (header_version > 8)) 
     when true
       @body = BodyV0V1V2.new(@_io, self, @_root)
     else
@@ -55,140 +61,157 @@ class AndroidImg < Kaitai::Struct::Struct
     end
 
     def _read
-      @kernel = Load.new(@_io, self, @_root)
-      @ramdisk = Load.new(@_io, self, @_root)
-      @second = Load.new(@_io, self, @_root)
-      @tags_load = @_io.read_u4le
+      @len_kernel = @_io.read_u4le
+      @kernel_addr = @_io.read_u4le
+      @len_ramdisk = @_io.read_u4le
+      @ramdisk_addr = @_io.read_u4le
+      @len_second = @_io.read_u4le
+      @second_addr = @_io.read_u4le
+      @tags_addr = @_io.read_u4le
       @page_size = @_io.read_u4le
+      raise Kaitai::Struct::ValidationNotAnyOfError.new(@page_size, @_io, "/types/body_v0_v1_v2/seq/7") if not  ((@page_size == 2048) || (@page_size == 4096) || (@page_size == 8192) || (@page_size == 16384) || (@page_size == 32768) || (@page_size == 65536) || (@page_size == 131072)) 
       @header_version = @_io.read_u4le
       @os_version = OsVersion.new(@_io, self, @_root)
       @name = (Kaitai::Struct::Stream::bytes_terminate(@_io.read_bytes(16), 0, false)).force_encoding("ASCII").encode('UTF-8')
       @cmdline = (Kaitai::Struct::Stream::bytes_terminate(@_io.read_bytes(512), 0, false)).force_encoding("ASCII").encode('UTF-8')
-      @sha = @_io.read_bytes(32)
-      @extra_cmdline = (Kaitai::Struct::Stream::bytes_terminate(@_io.read_bytes(1024), 0, false)).force_encoding("ASCII").encode('UTF-8')
-      if header_version > 0
-        @recovery_dtbo = SizeOffset.new(@_io, self, @_root)
+      @id = @_io.read_bytes(32)
+      @extra_cmdline = Kaitai::Struct::Stream::bytes_terminate(@_io.read_bytes(1024), 0, false)
+      if  ((header_version == 1) || (header_version == 2)) 
+        @len_recovery_dtbo = @_io.read_u4le
       end
-      if header_version > 0
-        @boot_header_size = @_io.read_u4le
+      if  ((header_version == 1) || (header_version == 2)) 
+        @ofs_recovery_dtbo = @_io.read_u8le
       end
-      if header_version > 1
-        @dtb = LoadLong.new(@_io, self, @_root)
+      if  ((header_version == 1) || (header_version == 2)) 
+        @len_header = @_io.read_u4le
+      end
+      if header_version == 2
+        @len_dtb = @_io.read_u4le
+      end
+      if header_version == 2
+        @dtb_addr = @_io.read_u8le
+      end
+      @header_padding = @_io.read_bytes(page_size - _io.pos)
+      @kernel_img = PaddedPart.new(@_io, self, @_root, len_kernel, page_size)
+      @ramdisk_img = PaddedPart.new(@_io, self, @_root, len_ramdisk, page_size)
+      @second_img = PaddedPart.new(@_io, self, @_root, len_second, page_size)
+      if header_version > 8
+        @dt_img = PaddedPart.new(@_io, self, @_root, header_version, page_size)
+      end
+      if  (( ((header_version == 1) || (header_version == 2)) ) && (len_recovery_dtbo != 0)) 
+        @recovery_dtbo_offset_check = @_io.read_bytes(0)
+        _ = @recovery_dtbo_offset_check
+        raise Kaitai::Struct::ValidationExprError.new(@recovery_dtbo_offset_check, @_io, "/types/body_v0_v1_v2/seq/24") if not _io.pos == ofs_recovery_dtbo
+      end
+      if  ((header_version == 1) || (header_version == 2)) 
+        @recovery_dtbo_img = PaddedPart.new(@_io, self, @_root, len_recovery_dtbo, page_size)
+      end
+      if header_version == 2
+        @dtb_img = PaddedPart.new(@_io, self, @_root, len_dtb, page_size)
       end
       self
     end
+    attr_reader :len_kernel
+    attr_reader :kernel_addr
+    attr_reader :len_ramdisk
+    attr_reader :ramdisk_addr
+    attr_reader :len_second
+    attr_reader :second_addr
+    attr_reader :tags_addr
 
     ##
-    # base loading address
-    def base
-      return @base unless @base.nil?
-      @base = kernel.addr - 32768
-      @base
-    end
-    def dtb_img
-      return @dtb_img unless @dtb_img.nil?
-      if  ((header_version > 1) && (dtb.size > 0)) 
-        _pos = @_io.pos
-        @_io.seek((((((((page_size + kernel.size) + ramdisk.size) + second.size) + recovery_dtbo.size) + page_size) - 1) / page_size) * page_size)
-        @dtb_img = @_io.read_bytes(dtb.size)
-        @_io.seek(_pos)
-      end
-      @dtb_img
-    end
-
-    ##
-    # dtb offset from base
-    def dtb_offset
-      return @dtb_offset unless @dtb_offset.nil?
-      if header_version > 1
-        @dtb_offset = (dtb.addr > 0 ? dtb.addr - base : 0)
-      end
-      @dtb_offset
-    end
-    def kernel_img
-      return @kernel_img unless @kernel_img.nil?
-      _pos = @_io.pos
-      @_io.seek(page_size)
-      @kernel_img = @_io.read_bytes(kernel.size)
-      @_io.seek(_pos)
-      @kernel_img
-    end
-
-    ##
-    # kernel offset from base
-    def kernel_offset
-      return @kernel_offset unless @kernel_offset.nil?
-      @kernel_offset = kernel.addr - base
-      @kernel_offset
-    end
-    def ramdisk_img
-      return @ramdisk_img unless @ramdisk_img.nil?
-      if ramdisk.size > 0
-        _pos = @_io.pos
-        @_io.seek(((((page_size + kernel.size) + page_size) - 1) / page_size) * page_size)
-        @ramdisk_img = @_io.read_bytes(ramdisk.size)
-        @_io.seek(_pos)
-      end
-      @ramdisk_img
-    end
-
-    ##
-    # ramdisk offset from base
-    def ramdisk_offset
-      return @ramdisk_offset unless @ramdisk_offset.nil?
-      @ramdisk_offset = (ramdisk.addr > 0 ? ramdisk.addr - base : 0)
-      @ramdisk_offset
-    end
-    def recovery_dtbo_img
-      return @recovery_dtbo_img unless @recovery_dtbo_img.nil?
-      if  ((header_version > 0) && (recovery_dtbo.size > 0)) 
-        _pos = @_io.pos
-        @_io.seek(recovery_dtbo.offset)
-        @recovery_dtbo_img = @_io.read_bytes(recovery_dtbo.size)
-        @_io.seek(_pos)
-      end
-      @recovery_dtbo_img
-    end
-    def second_img
-      return @second_img unless @second_img.nil?
-      if second.size > 0
-        _pos = @_io.pos
-        @_io.seek((((((page_size + kernel.size) + ramdisk.size) + page_size) - 1) / page_size) * page_size)
-        @second_img = @_io.read_bytes(second.size)
-        @_io.seek(_pos)
-      end
-      @second_img
-    end
-
-    ##
-    # 2nd bootloader offset from base
-    def second_offset
-      return @second_offset unless @second_offset.nil?
-      @second_offset = (second.addr > 0 ? second.addr - base : 0)
-      @second_offset
-    end
-
-    ##
-    # tags offset from base
-    def tags_offset
-      return @tags_offset unless @tags_offset.nil?
-      @tags_offset = tags_load - base
-      @tags_offset
-    end
-    attr_reader :kernel
-    attr_reader :ramdisk
-    attr_reader :second
-    attr_reader :tags_load
+    # The header and each part start at a multiple of the page size, as
+    # the [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#69)
+    # says ("all entities are page_size aligned in flash").
     attr_reader :page_size
+
+    ##
+    # Header version (0, 1 or 2). In the variant with a device tree image
+    # (`dt_img`), this field contains the size of that image (`dt_size`)
+    # instead. This Kaitai Struct implementation takes values above 8 as
+    # such a size.
     attr_reader :header_version
+
+    ##
+    # OS version (`major`.`minor`.`patch`) and security patch level
+    # (`year`-`month`), packed into 32 bits as the
+    # [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#99)
+    # describes.
+    # 
+    # `os_version` is zero if `mkbootimg.py` is given neither an OS
+    # version nor a patch level (both
+    # [default to 0](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#528)).
     attr_reader :os_version
     attr_reader :name
     attr_reader :cmdline
-    attr_reader :sha
+
+    ##
+    # AOSP's `mkbootimg.py`
+    # [stores a SHA-1 hash](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#229)
+    # of all parts and their sizes in this field. The hash is padded with
+    # zeros to 32 bytes.
+    # 
+    # Other tools may store something else. The
+    # [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#121)
+    # lists "timestamp / checksum / sha1 / etc", and osm0sis's `mkbootimg`
+    # can store a
+    # [SHA-256 hash](https://github.com/osm0sis/mkbootimg/blob/2375c167cbcb10d1ea2c357b7f0a90625462f9be/mkbootimg.c#L150)
+    # instead.
+    attr_reader :id
+
+    ##
+    # Continuation of `cmdline`. Only the bytes before the first null byte
+    # are kept, or all 1024 bytes if there is none.
+    # 
+    # It's read as bytes and not as text because some images have
+    # non-ASCII bytes in this field. For example, TWRP images for the
+    # recovery partition of the Barnes & Noble Nook Tablet, such as
+    # [`twrp-3.0.0-0-acclaim.img`](https://dl.twrp.me/acclaim/twrp-3.0.0-0-acclaim.img.html)
+    # ([archived image](https://web.archive.org/web/20261210185130/https://dl.twrp.me/acclaim/twrp-3.0.0-0-acclaim.img)),
+    # have 1024 `FF` bytes in this field. The field was
+    # [added in 2013](https://android.googlesource.com/platform/system/core/+/d35ce3563b4d86702cec4c8f7031fb8a1c55cac2%5E%21/);
+    # before that, these bytes were part of the padding after the header.
     attr_reader :extra_cmdline
-    attr_reader :recovery_dtbo
-    attr_reader :boot_header_size
-    attr_reader :dtb
+    attr_reader :len_recovery_dtbo
+    attr_reader :ofs_recovery_dtbo
+    attr_reader :len_header
+    attr_reader :len_dtb
+    attr_reader :dtb_addr
+    attr_reader :header_padding
+    attr_reader :kernel_img
+    attr_reader :ramdisk_img
+    attr_reader :second_img
+
+    ##
+    # Device tree image, e.g. a Qualcomm
+    # [`QCDT`](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/platform/msm_shared/include/dev_tree.h#L37)
+    # or a Samsung [`DTBH`](https://github.com/LineageOS/android_hardware_samsung/blob/66790eac14548304f400261bdd4fa9659b141a9c/dtbhtool/dtbimg.c#L285)
+    # table. For example, the TWRP image
+    # [`twrp-3.0.0-0-hima.img`](https://dl.twrp.me/hima/twrp-3.0.0-0-hima.img.html)
+    # ([archived image](https://web.archive.org/web/20261211152406/https://dl.twrp.me/hima/twrp-3.0.0-0-hima.img))
+    # for the HTC One M9 has a `QCDT` table.
+    # 
+    # Images with this field use a variant of the version 0 header, which
+    # has the size of the device tree image (`dt_size`) in place of
+    # `header_version`. Qualcomm's LK bootloader
+    # [declares `dt_size`](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/app/aboot/bootimg.h#L60-66)
+    # when built without `OSVERSION_IN_BOOTIMAGE`, and it
+    # [reads the device tree image right after the second stage](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/app/aboot/aboot.c#L2038).
+    # [`mkbootimg.py --dt`](https://github.com/LineageOS/android_system_tools_mkbootimg/blob/68697756a3ad6a2f123534b21ad55b9d4a97f0b5/mkbootimg.py#L222)
+    # of LineageOS 22.2 and osm0sis's
+    # [`mkbootimg --dt`](https://github.com/osm0sis/mkbootimg/blob/2375c167cbcb10d1ea2c357b7f0a90625462f9be/mkbootimg.c#L446)
+    # write this variant.
+    attr_reader :dt_img
+    attr_reader :recovery_dtbo_offset_check
+
+    ##
+    # Recovery DTBO or ACPIO image: a device tree or ACPI overlay image.
+    # Recovery images of non-A/B devices need it, as the
+    # [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#157)
+    # says. When such a device boots into recovery, the bootloader
+    # [can load this overlay](https://source.android.com/docs/core/architecture/bootloader/recovery-images).
+    attr_reader :recovery_dtbo_img
+    attr_reader :dtb_img
   end
 
   ##
@@ -203,23 +226,16 @@ class AndroidImg < Kaitai::Struct::Struct
     def _read
       _io_header = @_io.substream(4096 - 8)
       @header = HeaderV3V4.new(_io_header, self, @_root)
-      @kernel_img = @_io.read_bytes(header.len_kernel)
-      @kernel_padding = @_io.read_bytes((4096 - header.len_kernel % 4096) % 4096)
-      @ramdisk_img = @_io.read_bytes(header.len_ramdisk)
-      @ramdisk_padding = @_io.read_bytes((4096 - header.len_ramdisk % 4096) % 4096)
+      @kernel_img = PaddedPart.new(@_io, self, @_root, header.len_kernel, 4096)
+      @ramdisk_img = PaddedPart.new(@_io, self, @_root, header.len_ramdisk, 4096)
       if header.header_version > 3
-        @boot_signature = @_io.read_bytes(header.len_signature)
-      end
-      if header.header_version > 3
-        @boot_signature_padding = @_io.read_bytes((4096 - header.len_signature % 4096) % 4096)
+        @boot_signature = PaddedPart.new(@_io, self, @_root, header.len_signature, 4096)
       end
       self
     end
     attr_reader :header
     attr_reader :kernel_img
-    attr_reader :kernel_padding
     attr_reader :ramdisk_img
-    attr_reader :ramdisk_padding
 
     ##
     # Boot signature declared in the header.
@@ -243,7 +259,6 @@ class AndroidImg < Kaitai::Struct::Struct
     # [declares no boot signature](https://android.googlesource.com/platform/system/tools/mkbootimg/+/6cb944b82c819b691bc21d8228e155f1db07a446/mkbootimg.py#136)
     # in unsigned images.
     attr_reader :boot_signature
-    attr_reader :boot_signature_padding
     attr_reader :_raw_header
   end
 
@@ -286,34 +301,6 @@ class AndroidImg < Kaitai::Struct::Struct
     attr_reader :cmdline
     attr_reader :len_signature
   end
-  class Load < Kaitai::Struct::Struct
-    def initialize(_io, _parent = nil, _root = nil)
-      super(_io, _parent, _root)
-      _read
-    end
-
-    def _read
-      @size = @_io.read_u4le
-      @addr = @_io.read_u4le
-      self
-    end
-    attr_reader :size
-    attr_reader :addr
-  end
-  class LoadLong < Kaitai::Struct::Struct
-    def initialize(_io, _parent = nil, _root = nil)
-      super(_io, _parent, _root)
-      _read
-    end
-
-    def _read
-      @size = @_io.read_u4le
-      @addr = @_io.read_u8le
-      self
-    end
-    attr_reader :size
-    attr_reader :addr
-  end
   class OsVersion < Kaitai::Struct::Struct
     def initialize(_io, _parent = nil, _root = nil)
       super(_io, _parent, _root)
@@ -351,26 +338,31 @@ class AndroidImg < Kaitai::Struct::Struct
     end
     attr_reader :version
   end
-  class SizeOffset < Kaitai::Struct::Struct
-    def initialize(_io, _parent = nil, _root = nil)
+  class PaddedPart < Kaitai::Struct::Struct
+    def initialize(_io, _parent = nil, _root = nil, len_data, page_size)
       super(_io, _parent, _root)
+      @len_data = len_data
+      @page_size = page_size
       _read
     end
 
     def _read
-      @size = @_io.read_u4le
-      @offset = @_io.read_u8le
+      @data = @_io.read_bytes(len_data)
+      @padding = @_io.read_bytes((page_size - len_data % page_size) % page_size)
       self
     end
-    attr_reader :size
-    attr_reader :offset
+    attr_reader :data
+    attr_reader :padding
+    attr_reader :len_data
+    attr_reader :page_size
   end
   def header_version
     return @header_version unless @header_version.nil?
     _pos = @_io.pos
     @_io.seek(40)
     @header_version = @_io.read_u4le
-    raise Kaitai::Struct::ValidationGreaterThanError.new(4, @header_version, @_io, "/instances/header_version") if not @header_version <= 4
+    _ = @header_version
+    raise Kaitai::Struct::ValidationExprError.new(@header_version, @_io, "/instances/header_version") if not  ((_ <= 4) || (_ > 8)) 
     @_io.seek(_pos)
     @header_version
   end

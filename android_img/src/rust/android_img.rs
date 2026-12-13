@@ -25,9 +25,15 @@ use std::rc::{Rc, Weak};
  * separate vendor boot image, which this Kaitai Struct implementation doesn't
  * parse. Version 4 can declare a boot signature in the header.
  * 
- * For versions 3 and 4, parsing ends where the parts declared in the header end,
- * so the image can be carved out of a partition dump. Data appended after
- * these parts isn't read, for example:
+ * Some images use a variant of the version 0 header. In place of the header
+ * version, this variant contains the size (`dt_size`) of a device tree image,
+ * which is stored after the other parts. Qualcomm's LK bootloader reads this
+ * variant if built without the `OSVERSION_IN_BOOTIMAGE` build option, and
+ * tools such as `mkbootimg.py` of LineageOS 22.2 (with `--dt`) write it.
+ * 
+ * Each part is padded to a whole page. Parsing stops after the padding of the
+ * last part that the header declares, so the image can be carved out of a
+ * partition dump. Data appended after the image isn't read, for example:
  * 
  * * the 16 KiB boot signature that Generic Kernel Image (GKI) certification
  *   [appends](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/gki/certify_bootimg.py#79)
@@ -102,7 +108,7 @@ impl KStruct for AndroidImg {
             return Err(KError::ValidationFailed(ValidationFailedError { kind: ValidationKind::NotEqual, src_path: "/seq/0".to_string() }));
         }
         {
-            let on = ((*self_rc.header_version()? as u32) < (3 as u32));
+            let on =  ((((*self_rc.header_version()? as u32) < (3 as u32))) || (((*self_rc.header_version()? as u32) > (8 as u32)))) ;
             if *on == true {
                 let t = Self::read_into::<_, AndroidImg_BodyV0V1V2>(&*_io, Some(self_rc._root.clone()), Some(self_rc._self.clone()))?.into();
                 *self_rc.body.borrow_mut() = Some(t);
@@ -130,8 +136,9 @@ impl AndroidImg {
         let _pos = _io.pos();
         _io.seek(40 as usize)?;
         *self.header_version.borrow_mut() = _io.read_u4le()?.into();
-        if !(((*self.header_version()? as u32) <= (4 as u32))) {
-            return Err(KError::ValidationFailed(ValidationFailedError { kind: ValidationKind::GreaterThan, src_path: "/instances/header_version".to_string() }));
+        let _tmpa = *self.header_version()?;
+        if !( ((((_tmpa as u32) <= (4 as u32))) || (((_tmpa as u32) > (8 as u32)))) ) {
+            return Err(KError::ValidationFailed(ValidationFailedError { kind: ValidationKind::Expr, src_path: "/instances/header_version".to_string() }));
         }
         _io.seek(_pos)?;
         Ok(self.header_version.borrow())
@@ -158,43 +165,34 @@ pub struct AndroidImg_BodyV0V1V2 {
     pub _root: SharedType<AndroidImg>,
     pub _parent: SharedType<AndroidImg>,
     pub _self: SharedType<Self>,
-    kernel: RefCell<OptRc<AndroidImg_Load>>,
-    ramdisk: RefCell<OptRc<AndroidImg_Load>>,
-    second: RefCell<OptRc<AndroidImg_Load>>,
-    tags_load: RefCell<u32>,
+    len_kernel: RefCell<u32>,
+    kernel_addr: RefCell<u32>,
+    len_ramdisk: RefCell<u32>,
+    ramdisk_addr: RefCell<u32>,
+    len_second: RefCell<u32>,
+    second_addr: RefCell<u32>,
+    tags_addr: RefCell<u32>,
     page_size: RefCell<u32>,
     header_version: RefCell<u32>,
     os_version: RefCell<OptRc<AndroidImg_OsVersion>>,
     name: RefCell<String>,
     cmdline: RefCell<String>,
-    sha: RefCell<Vec<u8>>,
-    extra_cmdline: RefCell<String>,
-    recovery_dtbo: RefCell<OptRc<AndroidImg_SizeOffset>>,
-    boot_header_size: RefCell<u32>,
-    dtb: RefCell<OptRc<AndroidImg_LoadLong>>,
+    id: RefCell<Vec<u8>>,
+    extra_cmdline: RefCell<Vec<u8>>,
+    len_recovery_dtbo: RefCell<u32>,
+    ofs_recovery_dtbo: RefCell<u64>,
+    len_header: RefCell<u32>,
+    len_dtb: RefCell<u32>,
+    dtb_addr: RefCell<u64>,
+    header_padding: RefCell<Vec<u8>>,
+    kernel_img: RefCell<OptRc<AndroidImg_PaddedPart>>,
+    ramdisk_img: RefCell<OptRc<AndroidImg_PaddedPart>>,
+    second_img: RefCell<OptRc<AndroidImg_PaddedPart>>,
+    dt_img: RefCell<OptRc<AndroidImg_PaddedPart>>,
+    recovery_dtbo_offset_check: RefCell<Vec<u8>>,
+    recovery_dtbo_img: RefCell<OptRc<AndroidImg_PaddedPart>>,
+    dtb_img: RefCell<OptRc<AndroidImg_PaddedPart>>,
     _io: RefCell<BytesReader>,
-    f_base: Cell<bool>,
-    base: RefCell<i32>,
-    f_dtb_img: Cell<bool>,
-    dtb_img: RefCell<Vec<u8>>,
-    f_dtb_offset: Cell<bool>,
-    dtb_offset: RefCell<i32>,
-    f_kernel_img: Cell<bool>,
-    kernel_img: RefCell<Vec<u8>>,
-    f_kernel_offset: Cell<bool>,
-    kernel_offset: RefCell<i32>,
-    f_ramdisk_img: Cell<bool>,
-    ramdisk_img: RefCell<Vec<u8>>,
-    f_ramdisk_offset: Cell<bool>,
-    ramdisk_offset: RefCell<i32>,
-    f_recovery_dtbo_img: Cell<bool>,
-    recovery_dtbo_img: RefCell<Vec<u8>>,
-    f_second_img: Cell<bool>,
-    second_img: RefCell<Vec<u8>>,
-    f_second_offset: Cell<bool>,
-    second_offset: RefCell<i32>,
-    f_tags_offset: Cell<bool>,
-    tags_offset: RefCell<i32>,
 }
 impl KStruct for AndroidImg_BodyV0V1V2 {
     type Root = AndroidImg;
@@ -213,270 +211,145 @@ impl KStruct for AndroidImg_BodyV0V1V2 {
         let _rrc = self_rc._root.get_value().borrow().upgrade();
         let _prc = self_rc._parent.get_value().borrow().upgrade();
         let _r = _rrc.as_ref().unwrap();
-        let t = Self::read_into::<_, AndroidImg_Load>(&*_io, Some(self_rc._root.clone()), Some(self_rc._self.clone()))?.into();
-        *self_rc.kernel.borrow_mut() = t;
-        let t = Self::read_into::<_, AndroidImg_Load>(&*_io, Some(self_rc._root.clone()), Some(self_rc._self.clone()))?.into();
-        *self_rc.ramdisk.borrow_mut() = t;
-        let t = Self::read_into::<_, AndroidImg_Load>(&*_io, Some(self_rc._root.clone()), Some(self_rc._self.clone()))?.into();
-        *self_rc.second.borrow_mut() = t;
-        *self_rc.tags_load.borrow_mut() = _io.read_u4le()?.into();
+        *self_rc.len_kernel.borrow_mut() = _io.read_u4le()?.into();
+        *self_rc.kernel_addr.borrow_mut() = _io.read_u4le()?.into();
+        *self_rc.len_ramdisk.borrow_mut() = _io.read_u4le()?.into();
+        *self_rc.ramdisk_addr.borrow_mut() = _io.read_u4le()?.into();
+        *self_rc.len_second.borrow_mut() = _io.read_u4le()?.into();
+        *self_rc.second_addr.borrow_mut() = _io.read_u4le()?.into();
+        *self_rc.tags_addr.borrow_mut() = _io.read_u4le()?.into();
         *self_rc.page_size.borrow_mut() = _io.read_u4le()?.into();
+        if !( ((((*self_rc.page_size() as i32) == (2048 as i32))) || (((*self_rc.page_size() as i32) == (4096 as i32))) || (((*self_rc.page_size() as i32) == (8192 as i32))) || (((*self_rc.page_size() as i32) == (16384 as i32))) || (((*self_rc.page_size() as i32) == (32768 as i32))) || (((*self_rc.page_size() as i32) == (65536 as i32))) || (((*self_rc.page_size() as i32) == (131072 as i32)))) ) {
+            return Err(KError::ValidationFailed(ValidationFailedError { kind: ValidationKind::NotAnyOf, src_path: "/types/body_v0_v1_v2/seq/7".to_string() }));
+        }
         *self_rc.header_version.borrow_mut() = _io.read_u4le()?.into();
         let t = Self::read_into::<_, AndroidImg_OsVersion>(&*_io, Some(self_rc._root.clone()), None)?.into();
         *self_rc.os_version.borrow_mut() = t;
         *self_rc.name.borrow_mut() = bytes_to_str(&bytes_terminate(&_io.read_bytes(16 as usize)?.into(), 0, false).into(), "ASCII")?;
         *self_rc.cmdline.borrow_mut() = bytes_to_str(&bytes_terminate(&_io.read_bytes(512 as usize)?.into(), 0, false).into(), "ASCII")?;
-        *self_rc.sha.borrow_mut() = _io.read_bytes(32 as usize)?.into();
-        *self_rc.extra_cmdline.borrow_mut() = bytes_to_str(&bytes_terminate(&_io.read_bytes(1024 as usize)?.into(), 0, false).into(), "ASCII")?;
-        if ((*self_rc.header_version() as u32) > (0 as u32)) {
-            let t = Self::read_into::<_, AndroidImg_SizeOffset>(&*_io, Some(self_rc._root.clone()), Some(self_rc._self.clone()))?.into();
-            *self_rc.recovery_dtbo.borrow_mut() = t;
+        *self_rc.id.borrow_mut() = _io.read_bytes(32 as usize)?.into();
+        *self_rc.extra_cmdline.borrow_mut() = bytes_terminate(&_io.read_bytes(1024 as usize)?.into(), 0, false).into();
+        if  ((((*self_rc.header_version() as u32) == (1 as u32))) || (((*self_rc.header_version() as u32) == (2 as u32))))  {
+            *self_rc.len_recovery_dtbo.borrow_mut() = _io.read_u4le()?.into();
         }
-        if ((*self_rc.header_version() as u32) > (0 as u32)) {
-            *self_rc.boot_header_size.borrow_mut() = _io.read_u4le()?.into();
+        if  ((((*self_rc.header_version() as u32) == (1 as u32))) || (((*self_rc.header_version() as u32) == (2 as u32))))  {
+            *self_rc.ofs_recovery_dtbo.borrow_mut() = _io.read_u8le()?.into();
         }
-        if ((*self_rc.header_version() as u32) > (1 as u32)) {
-            let t = Self::read_into::<_, AndroidImg_LoadLong>(&*_io, Some(self_rc._root.clone()), Some(self_rc._self.clone()))?.into();
-            *self_rc.dtb.borrow_mut() = t;
+        if  ((((*self_rc.header_version() as u32) == (1 as u32))) || (((*self_rc.header_version() as u32) == (2 as u32))))  {
+            *self_rc.len_header.borrow_mut() = _io.read_u4le()?.into();
+        }
+        if ((*self_rc.header_version() as u32) == (2 as u32)) {
+            *self_rc.len_dtb.borrow_mut() = _io.read_u4le()?.into();
+        }
+        if ((*self_rc.header_version() as u32) == (2 as u32)) {
+            *self_rc.dtb_addr.borrow_mut() = _io.read_u8le()?.into();
+        }
+        *self_rc.header_padding.borrow_mut() = _io.read_bytes(((*self_rc.page_size() as i32) - (_io.pos() as i32)) as usize)?.into();
+        let f = |t : &mut AndroidImg_PaddedPart| Ok(t.set_params((*self_rc.len_kernel()).try_into().map_err(|_| KError::CastError)?, (*self_rc.page_size()).try_into().map_err(|_| KError::CastError)?));
+        let t = Self::read_into_with_init::<_, AndroidImg_PaddedPart>(&*_io, Some(self_rc._root.clone()), None, &f)?.into();
+        *self_rc.kernel_img.borrow_mut() = t;
+        let f = |t : &mut AndroidImg_PaddedPart| Ok(t.set_params((*self_rc.len_ramdisk()).try_into().map_err(|_| KError::CastError)?, (*self_rc.page_size()).try_into().map_err(|_| KError::CastError)?));
+        let t = Self::read_into_with_init::<_, AndroidImg_PaddedPart>(&*_io, Some(self_rc._root.clone()), None, &f)?.into();
+        *self_rc.ramdisk_img.borrow_mut() = t;
+        let f = |t : &mut AndroidImg_PaddedPart| Ok(t.set_params((*self_rc.len_second()).try_into().map_err(|_| KError::CastError)?, (*self_rc.page_size()).try_into().map_err(|_| KError::CastError)?));
+        let t = Self::read_into_with_init::<_, AndroidImg_PaddedPart>(&*_io, Some(self_rc._root.clone()), None, &f)?.into();
+        *self_rc.second_img.borrow_mut() = t;
+        if ((*self_rc.header_version() as u32) > (8 as u32)) {
+            let f = |t : &mut AndroidImg_PaddedPart| Ok(t.set_params((*self_rc.header_version()).try_into().map_err(|_| KError::CastError)?, (*self_rc.page_size()).try_into().map_err(|_| KError::CastError)?));
+            let t = Self::read_into_with_init::<_, AndroidImg_PaddedPart>(&*_io, Some(self_rc._root.clone()), None, &f)?.into();
+            *self_rc.dt_img.borrow_mut() = t;
+        }
+        if  (( ((((*self_rc.header_version() as u32) == (1 as u32))) || (((*self_rc.header_version() as u32) == (2 as u32)))) ) && (((*self_rc.len_recovery_dtbo() as u32) != (0 as u32))))  {
+            *self_rc.recovery_dtbo_offset_check.borrow_mut() = _io.read_bytes(0 as usize)?.into();
+            let _tmpa = *self_rc.recovery_dtbo_offset_check();
+            if !(((_io.pos() as i32) == (*self_rc.ofs_recovery_dtbo() as i32))) {
+                return Err(KError::ValidationFailed(ValidationFailedError { kind: ValidationKind::Expr, src_path: "/types/body_v0_v1_v2/seq/24".to_string() }));
+            }
+        }
+        if  ((((*self_rc.header_version() as u32) == (1 as u32))) || (((*self_rc.header_version() as u32) == (2 as u32))))  {
+            let f = |t : &mut AndroidImg_PaddedPart| Ok(t.set_params((*self_rc.len_recovery_dtbo()).try_into().map_err(|_| KError::CastError)?, (*self_rc.page_size()).try_into().map_err(|_| KError::CastError)?));
+            let t = Self::read_into_with_init::<_, AndroidImg_PaddedPart>(&*_io, Some(self_rc._root.clone()), None, &f)?.into();
+            *self_rc.recovery_dtbo_img.borrow_mut() = t;
+        }
+        if ((*self_rc.header_version() as u32) == (2 as u32)) {
+            let f = |t : &mut AndroidImg_PaddedPart| Ok(t.set_params((*self_rc.len_dtb()).try_into().map_err(|_| KError::CastError)?, (*self_rc.page_size()).try_into().map_err(|_| KError::CastError)?));
+            let t = Self::read_into_with_init::<_, AndroidImg_PaddedPart>(&*_io, Some(self_rc._root.clone()), None, &f)?.into();
+            *self_rc.dtb_img.borrow_mut() = t;
         }
         Ok(())
     }
 }
 impl AndroidImg_BodyV0V1V2 {
-
-    /**
-     * base loading address
-     */
-    pub fn base(
-        &self
-    ) -> KResult<Ref<'_, i32>> {
-        let _io = self._io.borrow();
-        let _rrc = self._root.get_value().borrow().upgrade();
-        let _prc = self._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        if self.f_base.get() {
-            return Ok(self.base.borrow());
-        }
-        self.f_base.set(true);
-        *self.base.borrow_mut() = (((*self.kernel().addr() as i32) - (32768 as i32))) as i32;
-        Ok(self.base.borrow())
-    }
-    pub fn dtb_img(
-        &self
-    ) -> KResult<Ref<'_, Vec<u8>>> {
-        let _io = self._io.borrow();
-        let _rrc = self._root.get_value().borrow().upgrade();
-        let _prc = self._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        if self.f_dtb_img.get() {
-            return Ok(self.dtb_img.borrow());
-        }
-        self.f_dtb_img.set(true);
-        if  ((((*self.header_version() as u32) > (1 as u32))) && (((*self.dtb().size() as u32) > (0 as u32))))  {
-            let _pos = _io.pos();
-            _io.seek(((((((((((((((((*self.page_size() as u32) + (*self.kernel().size() as u32)) as i32) + (*self.ramdisk().size() as i32)) as i32) + (*self.second().size() as i32)) as i32) + (*self.recovery_dtbo().size() as i32)) as i32) + (*self.page_size() as i32)) as i32) - (1 as i32)) as i32) / (*self.page_size() as i32)) as i32) * (*self.page_size() as i32)) as usize)?;
-            *self.dtb_img.borrow_mut() = _io.read_bytes(*self.dtb().size() as usize)?.into();
-            _io.seek(_pos)?;
-        }
-        Ok(self.dtb_img.borrow())
-    }
-
-    /**
-     * dtb offset from base
-     */
-    pub fn dtb_offset(
-        &self
-    ) -> KResult<Ref<'_, i32>> {
-        let _io = self._io.borrow();
-        let _rrc = self._root.get_value().borrow().upgrade();
-        let _prc = self._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        if self.f_dtb_offset.get() {
-            return Ok(self.dtb_offset.borrow());
-        }
-        self.f_dtb_offset.set(true);
-        if ((*self.header_version() as u32) > (1 as u32)) {
-            *self.dtb_offset.borrow_mut() = (if ((*self.dtb().addr() as u64) > (0 as u64)) { ((*self.dtb().addr() as i32) - (*self.base()? as i32)) } else { 0 }) as i32;
-        }
-        Ok(self.dtb_offset.borrow())
-    }
-    pub fn kernel_img(
-        &self
-    ) -> KResult<Ref<'_, Vec<u8>>> {
-        let _io = self._io.borrow();
-        let _rrc = self._root.get_value().borrow().upgrade();
-        let _prc = self._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        if self.f_kernel_img.get() {
-            return Ok(self.kernel_img.borrow());
-        }
-        self.f_kernel_img.set(true);
-        let _pos = _io.pos();
-        _io.seek(*self.page_size() as usize)?;
-        *self.kernel_img.borrow_mut() = _io.read_bytes(*self.kernel().size() as usize)?.into();
-        _io.seek(_pos)?;
-        Ok(self.kernel_img.borrow())
-    }
-
-    /**
-     * kernel offset from base
-     */
-    pub fn kernel_offset(
-        &self
-    ) -> KResult<Ref<'_, i32>> {
-        let _io = self._io.borrow();
-        let _rrc = self._root.get_value().borrow().upgrade();
-        let _prc = self._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        if self.f_kernel_offset.get() {
-            return Ok(self.kernel_offset.borrow());
-        }
-        self.f_kernel_offset.set(true);
-        *self.kernel_offset.borrow_mut() = (((*self.kernel().addr() as i32) - (*self.base()? as i32))) as i32;
-        Ok(self.kernel_offset.borrow())
-    }
-    pub fn ramdisk_img(
-        &self
-    ) -> KResult<Ref<'_, Vec<u8>>> {
-        let _io = self._io.borrow();
-        let _rrc = self._root.get_value().borrow().upgrade();
-        let _prc = self._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        if self.f_ramdisk_img.get() {
-            return Ok(self.ramdisk_img.borrow());
-        }
-        self.f_ramdisk_img.set(true);
-        if ((*self.ramdisk().size() as u32) > (0 as u32)) {
-            let _pos = _io.pos();
-            _io.seek(((((((((((*self.page_size() as u32) + (*self.kernel().size() as u32)) as i32) + (*self.page_size() as i32)) as i32) - (1 as i32)) as i32) / (*self.page_size() as i32)) as i32) * (*self.page_size() as i32)) as usize)?;
-            *self.ramdisk_img.borrow_mut() = _io.read_bytes(*self.ramdisk().size() as usize)?.into();
-            _io.seek(_pos)?;
-        }
-        Ok(self.ramdisk_img.borrow())
-    }
-
-    /**
-     * ramdisk offset from base
-     */
-    pub fn ramdisk_offset(
-        &self
-    ) -> KResult<Ref<'_, i32>> {
-        let _io = self._io.borrow();
-        let _rrc = self._root.get_value().borrow().upgrade();
-        let _prc = self._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        if self.f_ramdisk_offset.get() {
-            return Ok(self.ramdisk_offset.borrow());
-        }
-        self.f_ramdisk_offset.set(true);
-        *self.ramdisk_offset.borrow_mut() = (if ((*self.ramdisk().addr() as u32) > (0 as u32)) { ((*self.ramdisk().addr() as i32) - (*self.base()? as i32)) } else { 0 }) as i32;
-        Ok(self.ramdisk_offset.borrow())
-    }
-    pub fn recovery_dtbo_img(
-        &self
-    ) -> KResult<Ref<'_, Vec<u8>>> {
-        let _io = self._io.borrow();
-        let _rrc = self._root.get_value().borrow().upgrade();
-        let _prc = self._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        if self.f_recovery_dtbo_img.get() {
-            return Ok(self.recovery_dtbo_img.borrow());
-        }
-        self.f_recovery_dtbo_img.set(true);
-        if  ((((*self.header_version() as u32) > (0 as u32))) && (((*self.recovery_dtbo().size() as u32) > (0 as u32))))  {
-            let _pos = _io.pos();
-            _io.seek(*self.recovery_dtbo().offset() as usize)?;
-            *self.recovery_dtbo_img.borrow_mut() = _io.read_bytes(*self.recovery_dtbo().size() as usize)?.into();
-            _io.seek(_pos)?;
-        }
-        Ok(self.recovery_dtbo_img.borrow())
-    }
-    pub fn second_img(
-        &self
-    ) -> KResult<Ref<'_, Vec<u8>>> {
-        let _io = self._io.borrow();
-        let _rrc = self._root.get_value().borrow().upgrade();
-        let _prc = self._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        if self.f_second_img.get() {
-            return Ok(self.second_img.borrow());
-        }
-        self.f_second_img.set(true);
-        if ((*self.second().size() as u32) > (0 as u32)) {
-            let _pos = _io.pos();
-            _io.seek(((((((((((((*self.page_size() as u32) + (*self.kernel().size() as u32)) as i32) + (*self.ramdisk().size() as i32)) as i32) + (*self.page_size() as i32)) as i32) - (1 as i32)) as i32) / (*self.page_size() as i32)) as i32) * (*self.page_size() as i32)) as usize)?;
-            *self.second_img.borrow_mut() = _io.read_bytes(*self.second().size() as usize)?.into();
-            _io.seek(_pos)?;
-        }
-        Ok(self.second_img.borrow())
-    }
-
-    /**
-     * 2nd bootloader offset from base
-     */
-    pub fn second_offset(
-        &self
-    ) -> KResult<Ref<'_, i32>> {
-        let _io = self._io.borrow();
-        let _rrc = self._root.get_value().borrow().upgrade();
-        let _prc = self._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        if self.f_second_offset.get() {
-            return Ok(self.second_offset.borrow());
-        }
-        self.f_second_offset.set(true);
-        *self.second_offset.borrow_mut() = (if ((*self.second().addr() as u32) > (0 as u32)) { ((*self.second().addr() as i32) - (*self.base()? as i32)) } else { 0 }) as i32;
-        Ok(self.second_offset.borrow())
-    }
-
-    /**
-     * tags offset from base
-     */
-    pub fn tags_offset(
-        &self
-    ) -> KResult<Ref<'_, i32>> {
-        let _io = self._io.borrow();
-        let _rrc = self._root.get_value().borrow().upgrade();
-        let _prc = self._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        if self.f_tags_offset.get() {
-            return Ok(self.tags_offset.borrow());
-        }
-        self.f_tags_offset.set(true);
-        *self.tags_offset.borrow_mut() = (((*self.tags_load() as i32) - (*self.base()? as i32))) as i32;
-        Ok(self.tags_offset.borrow())
+}
+impl AndroidImg_BodyV0V1V2 {
+    pub fn len_kernel(&self) -> Ref<'_, u32> {
+        self.len_kernel.borrow()
     }
 }
 impl AndroidImg_BodyV0V1V2 {
-    pub fn kernel(&self) -> Ref<'_, OptRc<AndroidImg_Load>> {
-        self.kernel.borrow()
+    pub fn kernel_addr(&self) -> Ref<'_, u32> {
+        self.kernel_addr.borrow()
     }
 }
 impl AndroidImg_BodyV0V1V2 {
-    pub fn ramdisk(&self) -> Ref<'_, OptRc<AndroidImg_Load>> {
-        self.ramdisk.borrow()
+    pub fn len_ramdisk(&self) -> Ref<'_, u32> {
+        self.len_ramdisk.borrow()
     }
 }
 impl AndroidImg_BodyV0V1V2 {
-    pub fn second(&self) -> Ref<'_, OptRc<AndroidImg_Load>> {
-        self.second.borrow()
+    pub fn ramdisk_addr(&self) -> Ref<'_, u32> {
+        self.ramdisk_addr.borrow()
     }
 }
 impl AndroidImg_BodyV0V1V2 {
-    pub fn tags_load(&self) -> Ref<'_, u32> {
-        self.tags_load.borrow()
+    pub fn len_second(&self) -> Ref<'_, u32> {
+        self.len_second.borrow()
     }
 }
+impl AndroidImg_BodyV0V1V2 {
+    pub fn second_addr(&self) -> Ref<'_, u32> {
+        self.second_addr.borrow()
+    }
+}
+impl AndroidImg_BodyV0V1V2 {
+    pub fn tags_addr(&self) -> Ref<'_, u32> {
+        self.tags_addr.borrow()
+    }
+}
+
+/**
+ * The header and each part start at a multiple of the page size, as
+ * the [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#69)
+ * says ("all entities are page_size aligned in flash").
+ */
 impl AndroidImg_BodyV0V1V2 {
     pub fn page_size(&self) -> Ref<'_, u32> {
         self.page_size.borrow()
     }
 }
+
+/**
+ * Header version (0, 1 or 2). In the variant with a device tree image
+ * (`dt_img`), this field contains the size of that image (`dt_size`)
+ * instead. This Kaitai Struct implementation takes values above 8 as
+ * such a size.
+ */
 impl AndroidImg_BodyV0V1V2 {
     pub fn header_version(&self) -> Ref<'_, u32> {
         self.header_version.borrow()
     }
 }
+
+/**
+ * OS version (`major`.`minor`.`patch`) and security patch level
+ * (`year`-`month`), packed into 32 bits as the
+ * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#99)
+ * describes.
+ * 
+ * `os_version` is zero if `mkbootimg.py` is given neither an OS
+ * version nor a patch level (both
+ * [default to 0](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#528)).
+ */
 impl AndroidImg_BodyV0V1V2 {
     pub fn os_version(&self) -> Ref<'_, OptRc<AndroidImg_OsVersion>> {
         self.os_version.borrow()
@@ -492,29 +365,136 @@ impl AndroidImg_BodyV0V1V2 {
         self.cmdline.borrow()
     }
 }
+
+/**
+ * AOSP's `mkbootimg.py`
+ * [stores a SHA-1 hash](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#229)
+ * of all parts and their sizes in this field. The hash is padded with
+ * zeros to 32 bytes.
+ * 
+ * Other tools may store something else. The
+ * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#121)
+ * lists "timestamp / checksum / sha1 / etc", and osm0sis's `mkbootimg`
+ * can store a
+ * [SHA-256 hash](https://github.com/osm0sis/mkbootimg/blob/2375c167cbcb10d1ea2c357b7f0a90625462f9be/mkbootimg.c#L150)
+ * instead.
+ */
 impl AndroidImg_BodyV0V1V2 {
-    pub fn sha(&self) -> Ref<'_, Vec<u8>> {
-        self.sha.borrow()
+    pub fn id(&self) -> Ref<'_, Vec<u8>> {
+        self.id.borrow()
     }
 }
+
+/**
+ * Continuation of `cmdline`. Only the bytes before the first null byte
+ * are kept, or all 1024 bytes if there is none.
+ * 
+ * It's read as bytes and not as text because some images have
+ * non-ASCII bytes in this field. For example, TWRP images for the
+ * recovery partition of the Barnes & Noble Nook Tablet, such as
+ * [`twrp-3.0.0-0-acclaim.img`](https://dl.twrp.me/acclaim/twrp-3.0.0-0-acclaim.img.html)
+ * ([archived image](https://web.archive.org/web/20261210185130/https://dl.twrp.me/acclaim/twrp-3.0.0-0-acclaim.img)),
+ * have 1024 `FF` bytes in this field. The field was
+ * [added in 2013](https://android.googlesource.com/platform/system/core/+/d35ce3563b4d86702cec4c8f7031fb8a1c55cac2%5E%21/);
+ * before that, these bytes were part of the padding after the header.
+ */
 impl AndroidImg_BodyV0V1V2 {
-    pub fn extra_cmdline(&self) -> Ref<'_, String> {
+    pub fn extra_cmdline(&self) -> Ref<'_, Vec<u8>> {
         self.extra_cmdline.borrow()
     }
 }
 impl AndroidImg_BodyV0V1V2 {
-    pub fn recovery_dtbo(&self) -> Ref<'_, OptRc<AndroidImg_SizeOffset>> {
-        self.recovery_dtbo.borrow()
+    pub fn len_recovery_dtbo(&self) -> Ref<'_, u32> {
+        self.len_recovery_dtbo.borrow()
     }
 }
 impl AndroidImg_BodyV0V1V2 {
-    pub fn boot_header_size(&self) -> Ref<'_, u32> {
-        self.boot_header_size.borrow()
+    pub fn ofs_recovery_dtbo(&self) -> Ref<'_, u64> {
+        self.ofs_recovery_dtbo.borrow()
     }
 }
 impl AndroidImg_BodyV0V1V2 {
-    pub fn dtb(&self) -> Ref<'_, OptRc<AndroidImg_LoadLong>> {
-        self.dtb.borrow()
+    pub fn len_header(&self) -> Ref<'_, u32> {
+        self.len_header.borrow()
+    }
+}
+impl AndroidImg_BodyV0V1V2 {
+    pub fn len_dtb(&self) -> Ref<'_, u32> {
+        self.len_dtb.borrow()
+    }
+}
+impl AndroidImg_BodyV0V1V2 {
+    pub fn dtb_addr(&self) -> Ref<'_, u64> {
+        self.dtb_addr.borrow()
+    }
+}
+impl AndroidImg_BodyV0V1V2 {
+    pub fn header_padding(&self) -> Ref<'_, Vec<u8>> {
+        self.header_padding.borrow()
+    }
+}
+impl AndroidImg_BodyV0V1V2 {
+    pub fn kernel_img(&self) -> Ref<'_, OptRc<AndroidImg_PaddedPart>> {
+        self.kernel_img.borrow()
+    }
+}
+impl AndroidImg_BodyV0V1V2 {
+    pub fn ramdisk_img(&self) -> Ref<'_, OptRc<AndroidImg_PaddedPart>> {
+        self.ramdisk_img.borrow()
+    }
+}
+impl AndroidImg_BodyV0V1V2 {
+    pub fn second_img(&self) -> Ref<'_, OptRc<AndroidImg_PaddedPart>> {
+        self.second_img.borrow()
+    }
+}
+
+/**
+ * Device tree image, e.g. a Qualcomm
+ * [`QCDT`](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/platform/msm_shared/include/dev_tree.h#L37)
+ * or a Samsung [`DTBH`](https://github.com/LineageOS/android_hardware_samsung/blob/66790eac14548304f400261bdd4fa9659b141a9c/dtbhtool/dtbimg.c#L285)
+ * table. For example, the TWRP image
+ * [`twrp-3.0.0-0-hima.img`](https://dl.twrp.me/hima/twrp-3.0.0-0-hima.img.html)
+ * ([archived image](https://web.archive.org/web/20261211152406/https://dl.twrp.me/hima/twrp-3.0.0-0-hima.img))
+ * for the HTC One M9 has a `QCDT` table.
+ * 
+ * Images with this field use a variant of the version 0 header, which
+ * has the size of the device tree image (`dt_size`) in place of
+ * `header_version`. Qualcomm's LK bootloader
+ * [declares `dt_size`](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/app/aboot/bootimg.h#L60-66)
+ * when built without `OSVERSION_IN_BOOTIMAGE`, and it
+ * [reads the device tree image right after the second stage](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/app/aboot/aboot.c#L2038).
+ * [`mkbootimg.py --dt`](https://github.com/LineageOS/android_system_tools_mkbootimg/blob/68697756a3ad6a2f123534b21ad55b9d4a97f0b5/mkbootimg.py#L222)
+ * of LineageOS 22.2 and osm0sis's
+ * [`mkbootimg --dt`](https://github.com/osm0sis/mkbootimg/blob/2375c167cbcb10d1ea2c357b7f0a90625462f9be/mkbootimg.c#L446)
+ * write this variant.
+ */
+impl AndroidImg_BodyV0V1V2 {
+    pub fn dt_img(&self) -> Ref<'_, OptRc<AndroidImg_PaddedPart>> {
+        self.dt_img.borrow()
+    }
+}
+impl AndroidImg_BodyV0V1V2 {
+    pub fn recovery_dtbo_offset_check(&self) -> Ref<'_, Vec<u8>> {
+        self.recovery_dtbo_offset_check.borrow()
+    }
+}
+
+/**
+ * Recovery DTBO or ACPIO image: a device tree or ACPI overlay image.
+ * Recovery images of non-A/B devices need it, as the
+ * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#157)
+ * says. When such a device boots into recovery, the bootloader
+ * [can load this overlay](https://source.android.com/docs/core/architecture/bootloader/recovery-images).
+ */
+impl AndroidImg_BodyV0V1V2 {
+    pub fn recovery_dtbo_img(&self) -> Ref<'_, OptRc<AndroidImg_PaddedPart>> {
+        self.recovery_dtbo_img.borrow()
+    }
+}
+impl AndroidImg_BodyV0V1V2 {
+    pub fn dtb_img(&self) -> Ref<'_, OptRc<AndroidImg_PaddedPart>> {
+        self.dtb_img.borrow()
     }
 }
 impl AndroidImg_BodyV0V1V2 {
@@ -534,12 +514,9 @@ pub struct AndroidImg_BodyV3V4 {
     pub _parent: SharedType<AndroidImg>,
     pub _self: SharedType<Self>,
     header: RefCell<OptRc<AndroidImg_HeaderV3V4>>,
-    kernel_img: RefCell<Vec<u8>>,
-    kernel_padding: RefCell<Vec<u8>>,
-    ramdisk_img: RefCell<Vec<u8>>,
-    ramdisk_padding: RefCell<Vec<u8>>,
-    boot_signature: RefCell<Vec<u8>>,
-    boot_signature_padding: RefCell<Vec<u8>>,
+    kernel_img: RefCell<OptRc<AndroidImg_PaddedPart>>,
+    ramdisk_img: RefCell<OptRc<AndroidImg_PaddedPart>>,
+    boot_signature: RefCell<OptRc<AndroidImg_PaddedPart>>,
     _io: RefCell<BytesReader>,
     header_raw: RefCell<Vec<u8>>,
 }
@@ -565,15 +542,16 @@ impl KStruct for AndroidImg_BodyV3V4 {
         let _t_header_raw_io = BytesReader::from(header_raw.clone());
         let t = Self::read_into::<BytesReader, AndroidImg_HeaderV3V4>(&_t_header_raw_io, Some(self_rc._root.clone()), Some(self_rc._self.clone()))?.into();
         *self_rc.header.borrow_mut() = t;
-        *self_rc.kernel_img.borrow_mut() = _io.read_bytes(*self_rc.header().len_kernel() as usize)?.into();
-        *self_rc.kernel_padding.borrow_mut() = _io.read_bytes(modulo(((4096 as i32) - (((*self_rc.header().len_kernel() as i32) % (4096 as i32)) as i32)) as i64, 4096 as i64) as usize)?.into();
-        *self_rc.ramdisk_img.borrow_mut() = _io.read_bytes(*self_rc.header().len_ramdisk() as usize)?.into();
-        *self_rc.ramdisk_padding.borrow_mut() = _io.read_bytes(modulo(((4096 as i32) - (((*self_rc.header().len_ramdisk() as i32) % (4096 as i32)) as i32)) as i64, 4096 as i64) as usize)?.into();
+        let f = |t : &mut AndroidImg_PaddedPart| Ok(t.set_params((*self_rc.header().len_kernel()).try_into().map_err(|_| KError::CastError)?, (4096).try_into().map_err(|_| KError::CastError)?));
+        let t = Self::read_into_with_init::<_, AndroidImg_PaddedPart>(&*_io, Some(self_rc._root.clone()), None, &f)?.into();
+        *self_rc.kernel_img.borrow_mut() = t;
+        let f = |t : &mut AndroidImg_PaddedPart| Ok(t.set_params((*self_rc.header().len_ramdisk()).try_into().map_err(|_| KError::CastError)?, (4096).try_into().map_err(|_| KError::CastError)?));
+        let t = Self::read_into_with_init::<_, AndroidImg_PaddedPart>(&*_io, Some(self_rc._root.clone()), None, &f)?.into();
+        *self_rc.ramdisk_img.borrow_mut() = t;
         if ((*self_rc.header().header_version() as u32) > (3 as u32)) {
-            *self_rc.boot_signature.borrow_mut() = _io.read_bytes(*self_rc.header().len_signature() as usize)?.into();
-        }
-        if ((*self_rc.header().header_version() as u32) > (3 as u32)) {
-            *self_rc.boot_signature_padding.borrow_mut() = _io.read_bytes(modulo(((4096 as i32) - (((*self_rc.header().len_signature() as i32) % (4096 as i32)) as i32)) as i64, 4096 as i64) as usize)?.into();
+            let f = |t : &mut AndroidImg_PaddedPart| Ok(t.set_params((*self_rc.header().len_signature()).try_into().map_err(|_| KError::CastError)?, (4096).try_into().map_err(|_| KError::CastError)?));
+            let t = Self::read_into_with_init::<_, AndroidImg_PaddedPart>(&*_io, Some(self_rc._root.clone()), None, &f)?.into();
+            *self_rc.boot_signature.borrow_mut() = t;
         }
         Ok(())
     }
@@ -586,23 +564,13 @@ impl AndroidImg_BodyV3V4 {
     }
 }
 impl AndroidImg_BodyV3V4 {
-    pub fn kernel_img(&self) -> Ref<'_, Vec<u8>> {
+    pub fn kernel_img(&self) -> Ref<'_, OptRc<AndroidImg_PaddedPart>> {
         self.kernel_img.borrow()
     }
 }
 impl AndroidImg_BodyV3V4 {
-    pub fn kernel_padding(&self) -> Ref<'_, Vec<u8>> {
-        self.kernel_padding.borrow()
-    }
-}
-impl AndroidImg_BodyV3V4 {
-    pub fn ramdisk_img(&self) -> Ref<'_, Vec<u8>> {
+    pub fn ramdisk_img(&self) -> Ref<'_, OptRc<AndroidImg_PaddedPart>> {
         self.ramdisk_img.borrow()
-    }
-}
-impl AndroidImg_BodyV3V4 {
-    pub fn ramdisk_padding(&self) -> Ref<'_, Vec<u8>> {
-        self.ramdisk_padding.borrow()
     }
 }
 
@@ -629,13 +597,8 @@ impl AndroidImg_BodyV3V4 {
  * in unsigned images.
  */
 impl AndroidImg_BodyV3V4 {
-    pub fn boot_signature(&self) -> Ref<'_, Vec<u8>> {
+    pub fn boot_signature(&self) -> Ref<'_, OptRc<AndroidImg_PaddedPart>> {
         self.boot_signature.borrow()
-    }
-}
-impl AndroidImg_BodyV3V4 {
-    pub fn boot_signature_padding(&self) -> Ref<'_, Vec<u8>> {
-        self.boot_signature_padding.borrow()
     }
 }
 impl AndroidImg_BodyV3V4 {
@@ -752,104 +715,6 @@ impl AndroidImg_HeaderV3V4 {
     }
 }
 impl AndroidImg_HeaderV3V4 {
-    pub fn _io(&self) -> Ref<'_, BytesReader> {
-        self._io.borrow()
-    }
-}
-
-#[derive(Default, Debug, Clone)]
-pub struct AndroidImg_Load {
-    pub _root: SharedType<AndroidImg>,
-    pub _parent: SharedType<AndroidImg_BodyV0V1V2>,
-    pub _self: SharedType<Self>,
-    size: RefCell<u32>,
-    addr: RefCell<u32>,
-    _io: RefCell<BytesReader>,
-}
-impl KStruct for AndroidImg_Load {
-    type Root = AndroidImg;
-    type Parent = AndroidImg_BodyV0V1V2;
-
-    fn read<S: KStream>(
-        self_rc: &OptRc<Self>,
-        _io: &S,
-        _root: SharedType<Self::Root>,
-        _parent: SharedType<Self::Parent>,
-    ) -> KResult<()> {
-        *self_rc._io.borrow_mut() = _io.clone();
-        self_rc._root.set(_root.get());
-        self_rc._parent.set(_parent.get());
-        self_rc._self.set(Ok(self_rc.clone()));
-        let _rrc = self_rc._root.get_value().borrow().upgrade();
-        let _prc = self_rc._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        *self_rc.size.borrow_mut() = _io.read_u4le()?.into();
-        *self_rc.addr.borrow_mut() = _io.read_u4le()?.into();
-        Ok(())
-    }
-}
-impl AndroidImg_Load {
-}
-impl AndroidImg_Load {
-    pub fn size(&self) -> Ref<'_, u32> {
-        self.size.borrow()
-    }
-}
-impl AndroidImg_Load {
-    pub fn addr(&self) -> Ref<'_, u32> {
-        self.addr.borrow()
-    }
-}
-impl AndroidImg_Load {
-    pub fn _io(&self) -> Ref<'_, BytesReader> {
-        self._io.borrow()
-    }
-}
-
-#[derive(Default, Debug, Clone)]
-pub struct AndroidImg_LoadLong {
-    pub _root: SharedType<AndroidImg>,
-    pub _parent: SharedType<AndroidImg_BodyV0V1V2>,
-    pub _self: SharedType<Self>,
-    size: RefCell<u32>,
-    addr: RefCell<u64>,
-    _io: RefCell<BytesReader>,
-}
-impl KStruct for AndroidImg_LoadLong {
-    type Root = AndroidImg;
-    type Parent = AndroidImg_BodyV0V1V2;
-
-    fn read<S: KStream>(
-        self_rc: &OptRc<Self>,
-        _io: &S,
-        _root: SharedType<Self::Root>,
-        _parent: SharedType<Self::Parent>,
-    ) -> KResult<()> {
-        *self_rc._io.borrow_mut() = _io.clone();
-        self_rc._root.set(_root.get());
-        self_rc._parent.set(_parent.get());
-        self_rc._self.set(Ok(self_rc.clone()));
-        let _rrc = self_rc._root.get_value().borrow().upgrade();
-        let _prc = self_rc._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        *self_rc.size.borrow_mut() = _io.read_u4le()?.into();
-        *self_rc.addr.borrow_mut() = _io.read_u8le()?.into();
-        Ok(())
-    }
-}
-impl AndroidImg_LoadLong {
-}
-impl AndroidImg_LoadLong {
-    pub fn size(&self) -> Ref<'_, u32> {
-        self.size.borrow()
-    }
-}
-impl AndroidImg_LoadLong {
-    pub fn addr(&self) -> Ref<'_, u64> {
-        self.addr.borrow()
-    }
-}
-impl AndroidImg_LoadLong {
     pub fn _io(&self) -> Ref<'_, BytesReader> {
         self._io.borrow()
     }
@@ -978,17 +843,19 @@ impl AndroidImg_OsVersion {
 }
 
 #[derive(Default, Debug, Clone)]
-pub struct AndroidImg_SizeOffset {
+pub struct AndroidImg_PaddedPart {
     pub _root: SharedType<AndroidImg>,
-    pub _parent: SharedType<AndroidImg_BodyV0V1V2>,
+    pub _parent: SharedType<KStructUnit>,
     pub _self: SharedType<Self>,
-    size: RefCell<u32>,
-    offset: RefCell<u64>,
+    len_data: RefCell<u32>,
+    page_size: RefCell<u32>,
+    data: RefCell<Vec<u8>>,
+    padding: RefCell<Vec<u8>>,
     _io: RefCell<BytesReader>,
 }
-impl KStruct for AndroidImg_SizeOffset {
+impl KStruct for AndroidImg_PaddedPart {
     type Root = AndroidImg;
-    type Parent = AndroidImg_BodyV0V1V2;
+    type Parent = KStructUnit;
 
     fn read<S: KStream>(
         self_rc: &OptRc<Self>,
@@ -1003,24 +870,40 @@ impl KStruct for AndroidImg_SizeOffset {
         let _rrc = self_rc._root.get_value().borrow().upgrade();
         let _prc = self_rc._parent.get_value().borrow().upgrade();
         let _r = _rrc.as_ref().unwrap();
-        *self_rc.size.borrow_mut() = _io.read_u4le()?.into();
-        *self_rc.offset.borrow_mut() = _io.read_u8le()?.into();
+        *self_rc.data.borrow_mut() = _io.read_bytes(*self_rc.len_data() as usize)?.into();
+        *self_rc.padding.borrow_mut() = _io.read_bytes(((((*self_rc.page_size() as i32) - (((*self_rc.len_data() as u32) % (*self_rc.page_size() as u32)) as i32)) as i32) % (*self_rc.page_size() as i32)) as usize)?.into();
         Ok(())
     }
 }
-impl AndroidImg_SizeOffset {
-}
-impl AndroidImg_SizeOffset {
-    pub fn size(&self) -> Ref<'_, u32> {
-        self.size.borrow()
+impl AndroidImg_PaddedPart {
+    pub fn len_data(&self) -> Ref<'_, u32> {
+        self.len_data.borrow()
     }
 }
-impl AndroidImg_SizeOffset {
-    pub fn offset(&self) -> Ref<'_, u64> {
-        self.offset.borrow()
+impl AndroidImg_PaddedPart {
+    pub fn page_size(&self) -> Ref<'_, u32> {
+        self.page_size.borrow()
     }
 }
-impl AndroidImg_SizeOffset {
+impl AndroidImg_PaddedPart {
+    pub fn set_params(&mut self, len_data: u32, page_size: u32) {
+        *self.len_data.borrow_mut() = len_data;
+        *self.page_size.borrow_mut() = page_size;
+    }
+}
+impl AndroidImg_PaddedPart {
+}
+impl AndroidImg_PaddedPart {
+    pub fn data(&self) -> Ref<'_, Vec<u8>> {
+        self.data.borrow()
+    }
+}
+impl AndroidImg_PaddedPart {
+    pub fn padding(&self) -> Ref<'_, Vec<u8>> {
+        self.padding.borrow()
+    }
+}
+impl AndroidImg_PaddedPart {
     pub fn _io(&self) -> Ref<'_, BytesReader> {
         self._io.borrow()
     }

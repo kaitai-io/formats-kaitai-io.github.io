@@ -21,9 +21,15 @@ class AndroidImg(ReadWriteKaitaiStruct):
     separate vendor boot image, which this Kaitai Struct implementation doesn't
     parse. Version 4 can declare a boot signature in the header.
     
-    For versions 3 and 4, parsing ends where the parts declared in the header end,
-    so the image can be carved out of a partition dump. Data appended after
-    these parts isn't read, for example:
+    Some images use a variant of the version 0 header. In place of the header
+    version, this variant contains the size (`dt_size`) of a device tree image,
+    which is stored after the other parts. Qualcomm's LK bootloader reads this
+    variant if built without the `OSVERSION_IN_BOOTIMAGE` build option, and
+    tools such as `mkbootimg.py` of LineageOS 22.2 (with `--dt`) write it.
+    
+    Each part is padded to a whole page. Parsing stops after the padding of the
+    last part that the header declares, so the image can be carved out of a
+    partition dump. Data appended after the image isn't read, for example:
     
     * the 16 KiB boot signature that Generic Kernel Image (GKI) certification
       [appends](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/gki/certify_bootimg.py#79)
@@ -49,7 +55,7 @@ class AndroidImg(ReadWriteKaitaiStruct):
         self.magic = self._io.read_bytes(8)
         if not self.magic == b"\x41\x4E\x44\x52\x4F\x49\x44\x21":
             raise kaitaistruct.ValidationNotEqualError(b"\x41\x4E\x44\x52\x4F\x49\x44\x21", self.magic, self._io, u"/seq/0")
-        _on = self.header_version < 3
+        _on =  ((self.header_version < 3) or (self.header_version > 8)) 
         if _on == True:
             pass
             self.body = AndroidImg.BodyV0V1V2(self._io, self, self._root)
@@ -63,7 +69,7 @@ class AndroidImg(ReadWriteKaitaiStruct):
 
     def _fetch_instances(self):
         pass
-        _on = self.header_version < 3
+        _on =  ((self.header_version < 3) or (self.header_version > 8)) 
         if _on == True:
             pass
             self.body._fetch_instances()
@@ -80,7 +86,7 @@ class AndroidImg(ReadWriteKaitaiStruct):
         super(AndroidImg, self)._write__seq(io)
         self._should_write_header_version = self.header_version__enabled
         self._io.write_bytes(self.magic)
-        _on = self.header_version < 3
+        _on =  ((self.header_version < 3) or (self.header_version > 8)) 
         if _on == True:
             pass
             if self.body._root != self._root:
@@ -104,8 +110,9 @@ class AndroidImg(ReadWriteKaitaiStruct):
             raise kaitaistruct.ValidationNotEqualError(b"\x41\x4E\x44\x52\x4F\x49\x44\x21", self.magic, None, u"/seq/0")
         if self.header_version__enabled:
             pass
-            if not self._m_header_version <= 4:
-                raise kaitaistruct.ValidationGreaterThanError(4, self._m_header_version, None, u"/instances/header_version")
+            _ = self._m_header_version
+            if not  ((_ <= 4) or (_ > 8)) :
+                raise kaitaistruct.ValidationExprError(self._m_header_version, None, u"/instances/header_version")
 
         self._dirty = False
 
@@ -114,134 +121,178 @@ class AndroidImg(ReadWriteKaitaiStruct):
             super(AndroidImg.BodyV0V1V2, self).__init__(_io)
             self._parent = _parent
             self._root = _root
-            self._should_write_dtb_img = False
-            self.dtb_img__enabled = True
-            self._should_write_kernel_img = False
-            self.kernel_img__enabled = True
-            self._should_write_ramdisk_img = False
-            self.ramdisk_img__enabled = True
-            self._should_write_recovery_dtbo_img = False
-            self.recovery_dtbo_img__enabled = True
-            self._should_write_second_img = False
-            self.second_img__enabled = True
 
         def _read(self):
-            self.kernel = AndroidImg.Load(self._io, self, self._root)
-            self.kernel._read()
-            self.ramdisk = AndroidImg.Load(self._io, self, self._root)
-            self.ramdisk._read()
-            self.second = AndroidImg.Load(self._io, self, self._root)
-            self.second._read()
-            self.tags_load = self._io.read_u4le()
+            self.len_kernel = self._io.read_u4le()
+            self.kernel_addr = self._io.read_u4le()
+            self.len_ramdisk = self._io.read_u4le()
+            self.ramdisk_addr = self._io.read_u4le()
+            self.len_second = self._io.read_u4le()
+            self.second_addr = self._io.read_u4le()
+            self.tags_addr = self._io.read_u4le()
             self.page_size = self._io.read_u4le()
+            if not  ((self.page_size == 2048) or (self.page_size == 4096) or (self.page_size == 8192) or (self.page_size == 16384) or (self.page_size == 32768) or (self.page_size == 65536) or (self.page_size == 131072)) :
+                raise kaitaistruct.ValidationNotAnyOfError(self.page_size, self._io, u"/types/body_v0_v1_v2/seq/7")
             self.header_version = self._io.read_u4le()
             self.os_version = AndroidImg.OsVersion(self._io, self, self._root)
             self.os_version._read()
             self.name = (KaitaiStream.bytes_terminate(self._io.read_bytes(16), 0, False)).decode(u"ASCII")
             self.cmdline = (KaitaiStream.bytes_terminate(self._io.read_bytes(512), 0, False)).decode(u"ASCII")
-            self.sha = self._io.read_bytes(32)
-            self.extra_cmdline = (KaitaiStream.bytes_terminate(self._io.read_bytes(1024), 0, False)).decode(u"ASCII")
-            if self.header_version > 0:
+            self.id = self._io.read_bytes(32)
+            self.extra_cmdline = KaitaiStream.bytes_terminate(self._io.read_bytes(1024), 0, False)
+            if  ((self.header_version == 1) or (self.header_version == 2)) :
                 pass
-                self.recovery_dtbo = AndroidImg.SizeOffset(self._io, self, self._root)
-                self.recovery_dtbo._read()
+                self.len_recovery_dtbo = self._io.read_u4le()
 
-            if self.header_version > 0:
+            if  ((self.header_version == 1) or (self.header_version == 2)) :
                 pass
-                self.boot_header_size = self._io.read_u4le()
+                self.ofs_recovery_dtbo = self._io.read_u8le()
 
-            if self.header_version > 1:
+            if  ((self.header_version == 1) or (self.header_version == 2)) :
                 pass
-                self.dtb = AndroidImg.LoadLong(self._io, self, self._root)
-                self.dtb._read()
+                self.len_header = self._io.read_u4le()
+
+            if self.header_version == 2:
+                pass
+                self.len_dtb = self._io.read_u4le()
+
+            if self.header_version == 2:
+                pass
+                self.dtb_addr = self._io.read_u8le()
+
+            self.header_padding = self._io.read_bytes(self.page_size - self._io.pos())
+            self.kernel_img = AndroidImg.PaddedPart(self.len_kernel, self.page_size, self._io, self, self._root)
+            self.kernel_img._read()
+            self.ramdisk_img = AndroidImg.PaddedPart(self.len_ramdisk, self.page_size, self._io, self, self._root)
+            self.ramdisk_img._read()
+            self.second_img = AndroidImg.PaddedPart(self.len_second, self.page_size, self._io, self, self._root)
+            self.second_img._read()
+            if self.header_version > 8:
+                pass
+                self.dt_img = AndroidImg.PaddedPart(self.header_version, self.page_size, self._io, self, self._root)
+                self.dt_img._read()
+
+            if  (( ((self.header_version == 1) or (self.header_version == 2)) ) and (self.len_recovery_dtbo != 0)) :
+                pass
+                self.recovery_dtbo_offset_check = self._io.read_bytes(0)
+                _ = self.recovery_dtbo_offset_check
+                if not self._io.pos() == self.ofs_recovery_dtbo:
+                    raise kaitaistruct.ValidationExprError(self.recovery_dtbo_offset_check, self._io, u"/types/body_v0_v1_v2/seq/24")
+
+            if  ((self.header_version == 1) or (self.header_version == 2)) :
+                pass
+                self.recovery_dtbo_img = AndroidImg.PaddedPart(self.len_recovery_dtbo, self.page_size, self._io, self, self._root)
+                self.recovery_dtbo_img._read()
+
+            if self.header_version == 2:
+                pass
+                self.dtb_img = AndroidImg.PaddedPart(self.len_dtb, self.page_size, self._io, self, self._root)
+                self.dtb_img._read()
 
             self._dirty = False
 
 
         def _fetch_instances(self):
             pass
-            self.kernel._fetch_instances()
-            self.ramdisk._fetch_instances()
-            self.second._fetch_instances()
             self.os_version._fetch_instances()
-            if self.header_version > 0:
-                pass
-                self.recovery_dtbo._fetch_instances()
-
-            if self.header_version > 0:
+            if  ((self.header_version == 1) or (self.header_version == 2)) :
                 pass
 
-            if self.header_version > 1:
-                pass
-                self.dtb._fetch_instances()
-
-            _ = self.dtb_img
-            if hasattr(self, '_m_dtb_img'):
+            if  ((self.header_version == 1) or (self.header_version == 2)) :
                 pass
 
-            _ = self.kernel_img
-            if hasattr(self, '_m_kernel_img'):
+            if  ((self.header_version == 1) or (self.header_version == 2)) :
                 pass
 
-            _ = self.ramdisk_img
-            if hasattr(self, '_m_ramdisk_img'):
+            if self.header_version == 2:
                 pass
 
-            _ = self.recovery_dtbo_img
-            if hasattr(self, '_m_recovery_dtbo_img'):
+            if self.header_version == 2:
                 pass
 
-            _ = self.second_img
-            if hasattr(self, '_m_second_img'):
+            self.kernel_img._fetch_instances()
+            self.ramdisk_img._fetch_instances()
+            self.second_img._fetch_instances()
+            if self.header_version > 8:
                 pass
+                self.dt_img._fetch_instances()
+
+            if  (( ((self.header_version == 1) or (self.header_version == 2)) ) and (self.len_recovery_dtbo != 0)) :
+                pass
+
+            if  ((self.header_version == 1) or (self.header_version == 2)) :
+                pass
+                self.recovery_dtbo_img._fetch_instances()
+
+            if self.header_version == 2:
+                pass
+                self.dtb_img._fetch_instances()
 
 
 
         def _write__seq(self, io=None):
             super(AndroidImg.BodyV0V1V2, self)._write__seq(io)
-            self._should_write_dtb_img = self.dtb_img__enabled
-            self._should_write_kernel_img = self.kernel_img__enabled
-            self._should_write_ramdisk_img = self.ramdisk_img__enabled
-            self._should_write_recovery_dtbo_img = self.recovery_dtbo_img__enabled
-            self._should_write_second_img = self.second_img__enabled
-            self.kernel._write__seq(self._io)
-            self.ramdisk._write__seq(self._io)
-            self.second._write__seq(self._io)
-            self._io.write_u4le(self.tags_load)
+            self._io.write_u4le(self.len_kernel)
+            self._io.write_u4le(self.kernel_addr)
+            self._io.write_u4le(self.len_ramdisk)
+            self._io.write_u4le(self.ramdisk_addr)
+            self._io.write_u4le(self.len_second)
+            self._io.write_u4le(self.second_addr)
+            self._io.write_u4le(self.tags_addr)
             self._io.write_u4le(self.page_size)
             self._io.write_u4le(self.header_version)
             self.os_version._write__seq(self._io)
             self._io.write_bytes_limit((self.name).encode(u"ASCII"), 16, 0, 0)
             self._io.write_bytes_limit((self.cmdline).encode(u"ASCII"), 512, 0, 0)
-            self._io.write_bytes(self.sha)
-            self._io.write_bytes_limit((self.extra_cmdline).encode(u"ASCII"), 1024, 0, 0)
-            if self.header_version > 0:
+            self._io.write_bytes(self.id)
+            self._io.write_bytes_limit(self.extra_cmdline, 1024, 0, 0)
+            if  ((self.header_version == 1) or (self.header_version == 2)) :
                 pass
-                self.recovery_dtbo._write__seq(self._io)
+                self._io.write_u4le(self.len_recovery_dtbo)
 
-            if self.header_version > 0:
+            if  ((self.header_version == 1) or (self.header_version == 2)) :
                 pass
-                self._io.write_u4le(self.boot_header_size)
+                self._io.write_u8le(self.ofs_recovery_dtbo)
 
-            if self.header_version > 1:
+            if  ((self.header_version == 1) or (self.header_version == 2)) :
                 pass
-                self.dtb._write__seq(self._io)
+                self._io.write_u4le(self.len_header)
+
+            if self.header_version == 2:
+                pass
+                self._io.write_u4le(self.len_dtb)
+
+            if self.header_version == 2:
+                pass
+                self._io.write_u8le(self.dtb_addr)
+
+            if len(self.header_padding) != self.page_size - self._io.pos():
+                raise kaitaistruct.ConsistencyError(u"header_padding", self.page_size - self._io.pos(), len(self.header_padding))
+            self._io.write_bytes(self.header_padding)
+            self.kernel_img._write__seq(self._io)
+            self.ramdisk_img._write__seq(self._io)
+            self.second_img._write__seq(self._io)
+            if self.header_version > 8:
+                pass
+                self.dt_img._write__seq(self._io)
+
+            if  (( ((self.header_version == 1) or (self.header_version == 2)) ) and (self.len_recovery_dtbo != 0)) :
+                pass
+                self._io.write_bytes(self.recovery_dtbo_offset_check)
+
+            if  ((self.header_version == 1) or (self.header_version == 2)) :
+                pass
+                self.recovery_dtbo_img._write__seq(self._io)
+
+            if self.header_version == 2:
+                pass
+                self.dtb_img._write__seq(self._io)
 
 
 
         def _check(self):
-            if self.kernel._root != self._root:
-                raise kaitaistruct.ConsistencyError(u"kernel", self._root, self.kernel._root)
-            if self.kernel._parent != self:
-                raise kaitaistruct.ConsistencyError(u"kernel", self, self.kernel._parent)
-            if self.ramdisk._root != self._root:
-                raise kaitaistruct.ConsistencyError(u"ramdisk", self._root, self.ramdisk._root)
-            if self.ramdisk._parent != self:
-                raise kaitaistruct.ConsistencyError(u"ramdisk", self, self.ramdisk._parent)
-            if self.second._root != self._root:
-                raise kaitaistruct.ConsistencyError(u"second", self._root, self.second._root)
-            if self.second._parent != self:
-                raise kaitaistruct.ConsistencyError(u"second", self, self.second._parent)
+            if not  ((self.page_size == 2048) or (self.page_size == 4096) or (self.page_size == 8192) or (self.page_size == 16384) or (self.page_size == 32768) or (self.page_size == 65536) or (self.page_size == 131072)) :
+                raise kaitaistruct.ValidationNotAnyOfError(self.page_size, None, u"/types/body_v0_v1_v2/seq/7")
             if self.os_version._root != self._root:
                 raise kaitaistruct.ConsistencyError(u"os_version", self._root, self.os_version._root)
             if self.os_version._parent != self:
@@ -254,301 +305,91 @@ class AndroidImg(ReadWriteKaitaiStruct):
                 raise kaitaistruct.ConsistencyError(u"cmdline", 512, len((self.cmdline).encode(u"ASCII")))
             if KaitaiStream.byte_array_index_of((self.cmdline).encode(u"ASCII"), 0) != -1:
                 raise kaitaistruct.ConsistencyError(u"cmdline", -1, KaitaiStream.byte_array_index_of((self.cmdline).encode(u"ASCII"), 0))
-            if len(self.sha) != 32:
-                raise kaitaistruct.ConsistencyError(u"sha", 32, len(self.sha))
-            if len((self.extra_cmdline).encode(u"ASCII")) > 1024:
-                raise kaitaistruct.ConsistencyError(u"extra_cmdline", 1024, len((self.extra_cmdline).encode(u"ASCII")))
-            if KaitaiStream.byte_array_index_of((self.extra_cmdline).encode(u"ASCII"), 0) != -1:
-                raise kaitaistruct.ConsistencyError(u"extra_cmdline", -1, KaitaiStream.byte_array_index_of((self.extra_cmdline).encode(u"ASCII"), 0))
-            if self.header_version > 0:
-                pass
-                if self.recovery_dtbo._root != self._root:
-                    raise kaitaistruct.ConsistencyError(u"recovery_dtbo", self._root, self.recovery_dtbo._root)
-                if self.recovery_dtbo._parent != self:
-                    raise kaitaistruct.ConsistencyError(u"recovery_dtbo", self, self.recovery_dtbo._parent)
-
-            if self.header_version > 0:
+            if len(self.id) != 32:
+                raise kaitaistruct.ConsistencyError(u"id", 32, len(self.id))
+            if len(self.extra_cmdline) > 1024:
+                raise kaitaistruct.ConsistencyError(u"extra_cmdline", 1024, len(self.extra_cmdline))
+            if KaitaiStream.byte_array_index_of(self.extra_cmdline, 0) != -1:
+                raise kaitaistruct.ConsistencyError(u"extra_cmdline", -1, KaitaiStream.byte_array_index_of(self.extra_cmdline, 0))
+            if  ((self.header_version == 1) or (self.header_version == 2)) :
                 pass
 
-            if self.header_version > 1:
+            if  ((self.header_version == 1) or (self.header_version == 2)) :
                 pass
-                if self.dtb._root != self._root:
-                    raise kaitaistruct.ConsistencyError(u"dtb", self._root, self.dtb._root)
-                if self.dtb._parent != self:
-                    raise kaitaistruct.ConsistencyError(u"dtb", self, self.dtb._parent)
 
-            if self.dtb_img__enabled:
+            if  ((self.header_version == 1) or (self.header_version == 2)) :
                 pass
-                if  ((self.header_version > 1) and (self.dtb.size > 0)) :
-                    pass
-                    if len(self._m_dtb_img) != self.dtb.size:
-                        raise kaitaistruct.ConsistencyError(u"dtb_img", self.dtb.size, len(self._m_dtb_img))
 
-
-            if self.kernel_img__enabled:
+            if self.header_version == 2:
                 pass
-                if len(self._m_kernel_img) != self.kernel.size:
-                    raise kaitaistruct.ConsistencyError(u"kernel_img", self.kernel.size, len(self._m_kernel_img))
 
-            if self.ramdisk_img__enabled:
+            if self.header_version == 2:
                 pass
-                if self.ramdisk.size > 0:
-                    pass
-                    if len(self._m_ramdisk_img) != self.ramdisk.size:
-                        raise kaitaistruct.ConsistencyError(u"ramdisk_img", self.ramdisk.size, len(self._m_ramdisk_img))
 
-
-            if self.recovery_dtbo_img__enabled:
+            if self.kernel_img._root != self._root:
+                raise kaitaistruct.ConsistencyError(u"kernel_img", self._root, self.kernel_img._root)
+            if self.kernel_img._parent != self:
+                raise kaitaistruct.ConsistencyError(u"kernel_img", self, self.kernel_img._parent)
+            if self.kernel_img.len_data != self.len_kernel:
+                raise kaitaistruct.ConsistencyError(u"kernel_img", self.len_kernel, self.kernel_img.len_data)
+            if self.kernel_img.page_size != self.page_size:
+                raise kaitaistruct.ConsistencyError(u"kernel_img", self.page_size, self.kernel_img.page_size)
+            if self.ramdisk_img._root != self._root:
+                raise kaitaistruct.ConsistencyError(u"ramdisk_img", self._root, self.ramdisk_img._root)
+            if self.ramdisk_img._parent != self:
+                raise kaitaistruct.ConsistencyError(u"ramdisk_img", self, self.ramdisk_img._parent)
+            if self.ramdisk_img.len_data != self.len_ramdisk:
+                raise kaitaistruct.ConsistencyError(u"ramdisk_img", self.len_ramdisk, self.ramdisk_img.len_data)
+            if self.ramdisk_img.page_size != self.page_size:
+                raise kaitaistruct.ConsistencyError(u"ramdisk_img", self.page_size, self.ramdisk_img.page_size)
+            if self.second_img._root != self._root:
+                raise kaitaistruct.ConsistencyError(u"second_img", self._root, self.second_img._root)
+            if self.second_img._parent != self:
+                raise kaitaistruct.ConsistencyError(u"second_img", self, self.second_img._parent)
+            if self.second_img.len_data != self.len_second:
+                raise kaitaistruct.ConsistencyError(u"second_img", self.len_second, self.second_img.len_data)
+            if self.second_img.page_size != self.page_size:
+                raise kaitaistruct.ConsistencyError(u"second_img", self.page_size, self.second_img.page_size)
+            if self.header_version > 8:
                 pass
-                if  ((self.header_version > 0) and (self.recovery_dtbo.size > 0)) :
-                    pass
-                    if len(self._m_recovery_dtbo_img) != self.recovery_dtbo.size:
-                        raise kaitaistruct.ConsistencyError(u"recovery_dtbo_img", self.recovery_dtbo.size, len(self._m_recovery_dtbo_img))
+                if self.dt_img._root != self._root:
+                    raise kaitaistruct.ConsistencyError(u"dt_img", self._root, self.dt_img._root)
+                if self.dt_img._parent != self:
+                    raise kaitaistruct.ConsistencyError(u"dt_img", self, self.dt_img._parent)
+                if self.dt_img.len_data != self.header_version:
+                    raise kaitaistruct.ConsistencyError(u"dt_img", self.header_version, self.dt_img.len_data)
+                if self.dt_img.page_size != self.page_size:
+                    raise kaitaistruct.ConsistencyError(u"dt_img", self.page_size, self.dt_img.page_size)
 
-
-            if self.second_img__enabled:
+            if  (( ((self.header_version == 1) or (self.header_version == 2)) ) and (self.len_recovery_dtbo != 0)) :
                 pass
-                if self.second.size > 0:
-                    pass
-                    if len(self._m_second_img) != self.second.size:
-                        raise kaitaistruct.ConsistencyError(u"second_img", self.second.size, len(self._m_second_img))
+                if len(self.recovery_dtbo_offset_check) != 0:
+                    raise kaitaistruct.ConsistencyError(u"recovery_dtbo_offset_check", 0, len(self.recovery_dtbo_offset_check))
 
+            if  ((self.header_version == 1) or (self.header_version == 2)) :
+                pass
+                if self.recovery_dtbo_img._root != self._root:
+                    raise kaitaistruct.ConsistencyError(u"recovery_dtbo_img", self._root, self.recovery_dtbo_img._root)
+                if self.recovery_dtbo_img._parent != self:
+                    raise kaitaistruct.ConsistencyError(u"recovery_dtbo_img", self, self.recovery_dtbo_img._parent)
+                if self.recovery_dtbo_img.len_data != self.len_recovery_dtbo:
+                    raise kaitaistruct.ConsistencyError(u"recovery_dtbo_img", self.len_recovery_dtbo, self.recovery_dtbo_img.len_data)
+                if self.recovery_dtbo_img.page_size != self.page_size:
+                    raise kaitaistruct.ConsistencyError(u"recovery_dtbo_img", self.page_size, self.recovery_dtbo_img.page_size)
+
+            if self.header_version == 2:
+                pass
+                if self.dtb_img._root != self._root:
+                    raise kaitaistruct.ConsistencyError(u"dtb_img", self._root, self.dtb_img._root)
+                if self.dtb_img._parent != self:
+                    raise kaitaistruct.ConsistencyError(u"dtb_img", self, self.dtb_img._parent)
+                if self.dtb_img.len_data != self.len_dtb:
+                    raise kaitaistruct.ConsistencyError(u"dtb_img", self.len_dtb, self.dtb_img.len_data)
+                if self.dtb_img.page_size != self.page_size:
+                    raise kaitaistruct.ConsistencyError(u"dtb_img", self.page_size, self.dtb_img.page_size)
 
             self._dirty = False
 
-        @property
-        def base(self):
-            """base loading address."""
-            if hasattr(self, '_m_base'):
-                return self._m_base
-
-            self._m_base = self.kernel.addr - 32768
-            return getattr(self, '_m_base', None)
-
-        def _invalidate_base(self):
-            del self._m_base
-        @property
-        def dtb_img(self):
-            if self._should_write_dtb_img:
-                self._write_dtb_img()
-            if hasattr(self, '_m_dtb_img'):
-                return self._m_dtb_img
-
-            if not self.dtb_img__enabled:
-                return None
-
-            if  ((self.header_version > 1) and (self.dtb.size > 0)) :
-                pass
-                _pos = self._io.pos()
-                self._io.seek((((((((self.page_size + self.kernel.size) + self.ramdisk.size) + self.second.size) + self.recovery_dtbo.size) + self.page_size) - 1) // self.page_size) * self.page_size)
-                self._m_dtb_img = self._io.read_bytes(self.dtb.size)
-                self._io.seek(_pos)
-
-            return getattr(self, '_m_dtb_img', None)
-
-        @dtb_img.setter
-        def dtb_img(self, v):
-            self._dirty = True
-            self._m_dtb_img = v
-
-        def _write_dtb_img(self):
-            self._should_write_dtb_img = False
-            if  ((self.header_version > 1) and (self.dtb.size > 0)) :
-                pass
-                _pos = self._io.pos()
-                self._io.seek((((((((self.page_size + self.kernel.size) + self.ramdisk.size) + self.second.size) + self.recovery_dtbo.size) + self.page_size) - 1) // self.page_size) * self.page_size)
-                self._io.write_bytes(self._m_dtb_img)
-                self._io.seek(_pos)
-
-
-        @property
-        def dtb_offset(self):
-            """dtb offset from base."""
-            if hasattr(self, '_m_dtb_offset'):
-                return self._m_dtb_offset
-
-            if self.header_version > 1:
-                pass
-                self._m_dtb_offset = (self.dtb.addr - self.base if self.dtb.addr > 0 else 0)
-
-            return getattr(self, '_m_dtb_offset', None)
-
-        def _invalidate_dtb_offset(self):
-            del self._m_dtb_offset
-        @property
-        def kernel_img(self):
-            if self._should_write_kernel_img:
-                self._write_kernel_img()
-            if hasattr(self, '_m_kernel_img'):
-                return self._m_kernel_img
-
-            if not self.kernel_img__enabled:
-                return None
-
-            _pos = self._io.pos()
-            self._io.seek(self.page_size)
-            self._m_kernel_img = self._io.read_bytes(self.kernel.size)
-            self._io.seek(_pos)
-            return getattr(self, '_m_kernel_img', None)
-
-        @kernel_img.setter
-        def kernel_img(self, v):
-            self._dirty = True
-            self._m_kernel_img = v
-
-        def _write_kernel_img(self):
-            self._should_write_kernel_img = False
-            _pos = self._io.pos()
-            self._io.seek(self.page_size)
-            self._io.write_bytes(self._m_kernel_img)
-            self._io.seek(_pos)
-
-        @property
-        def kernel_offset(self):
-            """kernel offset from base."""
-            if hasattr(self, '_m_kernel_offset'):
-                return self._m_kernel_offset
-
-            self._m_kernel_offset = self.kernel.addr - self.base
-            return getattr(self, '_m_kernel_offset', None)
-
-        def _invalidate_kernel_offset(self):
-            del self._m_kernel_offset
-        @property
-        def ramdisk_img(self):
-            if self._should_write_ramdisk_img:
-                self._write_ramdisk_img()
-            if hasattr(self, '_m_ramdisk_img'):
-                return self._m_ramdisk_img
-
-            if not self.ramdisk_img__enabled:
-                return None
-
-            if self.ramdisk.size > 0:
-                pass
-                _pos = self._io.pos()
-                self._io.seek(((((self.page_size + self.kernel.size) + self.page_size) - 1) // self.page_size) * self.page_size)
-                self._m_ramdisk_img = self._io.read_bytes(self.ramdisk.size)
-                self._io.seek(_pos)
-
-            return getattr(self, '_m_ramdisk_img', None)
-
-        @ramdisk_img.setter
-        def ramdisk_img(self, v):
-            self._dirty = True
-            self._m_ramdisk_img = v
-
-        def _write_ramdisk_img(self):
-            self._should_write_ramdisk_img = False
-            if self.ramdisk.size > 0:
-                pass
-                _pos = self._io.pos()
-                self._io.seek(((((self.page_size + self.kernel.size) + self.page_size) - 1) // self.page_size) * self.page_size)
-                self._io.write_bytes(self._m_ramdisk_img)
-                self._io.seek(_pos)
-
-
-        @property
-        def ramdisk_offset(self):
-            """ramdisk offset from base."""
-            if hasattr(self, '_m_ramdisk_offset'):
-                return self._m_ramdisk_offset
-
-            self._m_ramdisk_offset = (self.ramdisk.addr - self.base if self.ramdisk.addr > 0 else 0)
-            return getattr(self, '_m_ramdisk_offset', None)
-
-        def _invalidate_ramdisk_offset(self):
-            del self._m_ramdisk_offset
-        @property
-        def recovery_dtbo_img(self):
-            if self._should_write_recovery_dtbo_img:
-                self._write_recovery_dtbo_img()
-            if hasattr(self, '_m_recovery_dtbo_img'):
-                return self._m_recovery_dtbo_img
-
-            if not self.recovery_dtbo_img__enabled:
-                return None
-
-            if  ((self.header_version > 0) and (self.recovery_dtbo.size > 0)) :
-                pass
-                _pos = self._io.pos()
-                self._io.seek(self.recovery_dtbo.offset)
-                self._m_recovery_dtbo_img = self._io.read_bytes(self.recovery_dtbo.size)
-                self._io.seek(_pos)
-
-            return getattr(self, '_m_recovery_dtbo_img', None)
-
-        @recovery_dtbo_img.setter
-        def recovery_dtbo_img(self, v):
-            self._dirty = True
-            self._m_recovery_dtbo_img = v
-
-        def _write_recovery_dtbo_img(self):
-            self._should_write_recovery_dtbo_img = False
-            if  ((self.header_version > 0) and (self.recovery_dtbo.size > 0)) :
-                pass
-                _pos = self._io.pos()
-                self._io.seek(self.recovery_dtbo.offset)
-                self._io.write_bytes(self._m_recovery_dtbo_img)
-                self._io.seek(_pos)
-
-
-        @property
-        def second_img(self):
-            if self._should_write_second_img:
-                self._write_second_img()
-            if hasattr(self, '_m_second_img'):
-                return self._m_second_img
-
-            if not self.second_img__enabled:
-                return None
-
-            if self.second.size > 0:
-                pass
-                _pos = self._io.pos()
-                self._io.seek((((((self.page_size + self.kernel.size) + self.ramdisk.size) + self.page_size) - 1) // self.page_size) * self.page_size)
-                self._m_second_img = self._io.read_bytes(self.second.size)
-                self._io.seek(_pos)
-
-            return getattr(self, '_m_second_img', None)
-
-        @second_img.setter
-        def second_img(self, v):
-            self._dirty = True
-            self._m_second_img = v
-
-        def _write_second_img(self):
-            self._should_write_second_img = False
-            if self.second.size > 0:
-                pass
-                _pos = self._io.pos()
-                self._io.seek((((((self.page_size + self.kernel.size) + self.ramdisk.size) + self.page_size) - 1) // self.page_size) * self.page_size)
-                self._io.write_bytes(self._m_second_img)
-                self._io.seek(_pos)
-
-
-        @property
-        def second_offset(self):
-            """2nd bootloader offset from base."""
-            if hasattr(self, '_m_second_offset'):
-                return self._m_second_offset
-
-            self._m_second_offset = (self.second.addr - self.base if self.second.addr > 0 else 0)
-            return getattr(self, '_m_second_offset', None)
-
-        def _invalidate_second_offset(self):
-            del self._m_second_offset
-        @property
-        def tags_offset(self):
-            """tags offset from base."""
-            if hasattr(self, '_m_tags_offset'):
-                return self._m_tags_offset
-
-            self._m_tags_offset = self.tags_load - self.base
-            return getattr(self, '_m_tags_offset', None)
-
-        def _invalidate_tags_offset(self):
-            del self._m_tags_offset
 
     class BodyV3V4(ReadWriteKaitaiStruct):
         """
@@ -569,17 +410,14 @@ class AndroidImg(ReadWriteKaitaiStruct):
             _io__raw_header = KaitaiStream(BytesIO(self._raw_header))
             self.header = AndroidImg.HeaderV3V4(_io__raw_header, self, self._root)
             self.header._read()
-            self.kernel_img = self._io.read_bytes(self.header.len_kernel)
-            self.kernel_padding = self._io.read_bytes((4096 - self.header.len_kernel % 4096) % 4096)
-            self.ramdisk_img = self._io.read_bytes(self.header.len_ramdisk)
-            self.ramdisk_padding = self._io.read_bytes((4096 - self.header.len_ramdisk % 4096) % 4096)
+            self.kernel_img = AndroidImg.PaddedPart(self.header.len_kernel, 4096, self._io, self, self._root)
+            self.kernel_img._read()
+            self.ramdisk_img = AndroidImg.PaddedPart(self.header.len_ramdisk, 4096, self._io, self, self._root)
+            self.ramdisk_img._read()
             if self.header.header_version > 3:
                 pass
-                self.boot_signature = self._io.read_bytes(self.header.len_signature)
-
-            if self.header.header_version > 3:
-                pass
-                self.boot_signature_padding = self._io.read_bytes((4096 - self.header.len_signature % 4096) % 4096)
+                self.boot_signature = AndroidImg.PaddedPart(self.header.len_signature, 4096, self._io, self, self._root)
+                self.boot_signature._read()
 
             self._dirty = False
 
@@ -587,11 +425,11 @@ class AndroidImg(ReadWriteKaitaiStruct):
         def _fetch_instances(self):
             pass
             self.header._fetch_instances()
+            self.kernel_img._fetch_instances()
+            self.ramdisk_img._fetch_instances()
             if self.header.header_version > 3:
                 pass
-
-            if self.header.header_version > 3:
-                pass
+                self.boot_signature._fetch_instances()
 
 
 
@@ -608,17 +446,11 @@ class AndroidImg(ReadWriteKaitaiStruct):
                 parent.write_bytes(self._raw_header)
             _io__raw_header.write_back_handler = KaitaiStream.WriteBackHandler(_pos2, handler)
             self.header._write__seq(_io__raw_header)
-            self._io.write_bytes(self.kernel_img)
-            self._io.write_bytes(self.kernel_padding)
-            self._io.write_bytes(self.ramdisk_img)
-            self._io.write_bytes(self.ramdisk_padding)
+            self.kernel_img._write__seq(self._io)
+            self.ramdisk_img._write__seq(self._io)
             if self.header.header_version > 3:
                 pass
-                self._io.write_bytes(self.boot_signature)
-
-            if self.header.header_version > 3:
-                pass
-                self._io.write_bytes(self.boot_signature_padding)
+                self.boot_signature._write__seq(self._io)
 
 
 
@@ -627,23 +459,32 @@ class AndroidImg(ReadWriteKaitaiStruct):
                 raise kaitaistruct.ConsistencyError(u"header", self._root, self.header._root)
             if self.header._parent != self:
                 raise kaitaistruct.ConsistencyError(u"header", self, self.header._parent)
-            if len(self.kernel_img) != self.header.len_kernel:
-                raise kaitaistruct.ConsistencyError(u"kernel_img", self.header.len_kernel, len(self.kernel_img))
-            if len(self.kernel_padding) != (4096 - self.header.len_kernel % 4096) % 4096:
-                raise kaitaistruct.ConsistencyError(u"kernel_padding", (4096 - self.header.len_kernel % 4096) % 4096, len(self.kernel_padding))
-            if len(self.ramdisk_img) != self.header.len_ramdisk:
-                raise kaitaistruct.ConsistencyError(u"ramdisk_img", self.header.len_ramdisk, len(self.ramdisk_img))
-            if len(self.ramdisk_padding) != (4096 - self.header.len_ramdisk % 4096) % 4096:
-                raise kaitaistruct.ConsistencyError(u"ramdisk_padding", (4096 - self.header.len_ramdisk % 4096) % 4096, len(self.ramdisk_padding))
+            if self.kernel_img._root != self._root:
+                raise kaitaistruct.ConsistencyError(u"kernel_img", self._root, self.kernel_img._root)
+            if self.kernel_img._parent != self:
+                raise kaitaistruct.ConsistencyError(u"kernel_img", self, self.kernel_img._parent)
+            if self.kernel_img.len_data != self.header.len_kernel:
+                raise kaitaistruct.ConsistencyError(u"kernel_img", self.header.len_kernel, self.kernel_img.len_data)
+            if self.kernel_img.page_size != 4096:
+                raise kaitaistruct.ConsistencyError(u"kernel_img", 4096, self.kernel_img.page_size)
+            if self.ramdisk_img._root != self._root:
+                raise kaitaistruct.ConsistencyError(u"ramdisk_img", self._root, self.ramdisk_img._root)
+            if self.ramdisk_img._parent != self:
+                raise kaitaistruct.ConsistencyError(u"ramdisk_img", self, self.ramdisk_img._parent)
+            if self.ramdisk_img.len_data != self.header.len_ramdisk:
+                raise kaitaistruct.ConsistencyError(u"ramdisk_img", self.header.len_ramdisk, self.ramdisk_img.len_data)
+            if self.ramdisk_img.page_size != 4096:
+                raise kaitaistruct.ConsistencyError(u"ramdisk_img", 4096, self.ramdisk_img.page_size)
             if self.header.header_version > 3:
                 pass
-                if len(self.boot_signature) != self.header.len_signature:
-                    raise kaitaistruct.ConsistencyError(u"boot_signature", self.header.len_signature, len(self.boot_signature))
-
-            if self.header.header_version > 3:
-                pass
-                if len(self.boot_signature_padding) != (4096 - self.header.len_signature % 4096) % 4096:
-                    raise kaitaistruct.ConsistencyError(u"boot_signature_padding", (4096 - self.header.len_signature % 4096) % 4096, len(self.boot_signature_padding))
+                if self.boot_signature._root != self._root:
+                    raise kaitaistruct.ConsistencyError(u"boot_signature", self._root, self.boot_signature._root)
+                if self.boot_signature._parent != self:
+                    raise kaitaistruct.ConsistencyError(u"boot_signature", self, self.boot_signature._parent)
+                if self.boot_signature.len_data != self.header.len_signature:
+                    raise kaitaistruct.ConsistencyError(u"boot_signature", self.header.len_signature, self.boot_signature.len_data)
+                if self.boot_signature.page_size != 4096:
+                    raise kaitaistruct.ConsistencyError(u"boot_signature", 4096, self.boot_signature.page_size)
 
             self._dirty = False
 
@@ -715,58 +556,6 @@ class AndroidImg(ReadWriteKaitaiStruct):
             if self.header_version > 3:
                 pass
 
-            self._dirty = False
-
-
-    class Load(ReadWriteKaitaiStruct):
-        def __init__(self, _io=None, _parent=None, _root=None):
-            super(AndroidImg.Load, self).__init__(_io)
-            self._parent = _parent
-            self._root = _root
-
-        def _read(self):
-            self.size = self._io.read_u4le()
-            self.addr = self._io.read_u4le()
-            self._dirty = False
-
-
-        def _fetch_instances(self):
-            pass
-
-
-        def _write__seq(self, io=None):
-            super(AndroidImg.Load, self)._write__seq(io)
-            self._io.write_u4le(self.size)
-            self._io.write_u4le(self.addr)
-
-
-        def _check(self):
-            self._dirty = False
-
-
-    class LoadLong(ReadWriteKaitaiStruct):
-        def __init__(self, _io=None, _parent=None, _root=None):
-            super(AndroidImg.LoadLong, self).__init__(_io)
-            self._parent = _parent
-            self._root = _root
-
-        def _read(self):
-            self.size = self._io.read_u4le()
-            self.addr = self._io.read_u8le()
-            self._dirty = False
-
-
-        def _fetch_instances(self):
-            pass
-
-
-        def _write__seq(self, io=None):
-            super(AndroidImg.LoadLong, self)._write__seq(io)
-            self._io.write_u4le(self.size)
-            self._io.write_u8le(self.addr)
-
-
-        def _check(self):
             self._dirty = False
 
 
@@ -844,15 +633,17 @@ class AndroidImg(ReadWriteKaitaiStruct):
         def _invalidate_year(self):
             del self._m_year
 
-    class SizeOffset(ReadWriteKaitaiStruct):
-        def __init__(self, _io=None, _parent=None, _root=None):
-            super(AndroidImg.SizeOffset, self).__init__(_io)
+    class PaddedPart(ReadWriteKaitaiStruct):
+        def __init__(self, len_data, page_size, _io=None, _parent=None, _root=None):
+            super(AndroidImg.PaddedPart, self).__init__(_io)
             self._parent = _parent
             self._root = _root
+            self.len_data = len_data
+            self.page_size = page_size
 
         def _read(self):
-            self.size = self._io.read_u4le()
-            self.offset = self._io.read_u8le()
+            self.data = self._io.read_bytes(self.len_data)
+            self.padding = self._io.read_bytes((self.page_size - self.len_data % self.page_size) % self.page_size)
             self._dirty = False
 
 
@@ -861,12 +652,16 @@ class AndroidImg(ReadWriteKaitaiStruct):
 
 
         def _write__seq(self, io=None):
-            super(AndroidImg.SizeOffset, self)._write__seq(io)
-            self._io.write_u4le(self.size)
-            self._io.write_u8le(self.offset)
+            super(AndroidImg.PaddedPart, self)._write__seq(io)
+            self._io.write_bytes(self.data)
+            self._io.write_bytes(self.padding)
 
 
         def _check(self):
+            if len(self.data) != self.len_data:
+                raise kaitaistruct.ConsistencyError(u"data", self.len_data, len(self.data))
+            if len(self.padding) != (self.page_size - self.len_data % self.page_size) % self.page_size:
+                raise kaitaistruct.ConsistencyError(u"padding", (self.page_size - self.len_data % self.page_size) % self.page_size, len(self.padding))
             self._dirty = False
 
 
@@ -883,8 +678,9 @@ class AndroidImg(ReadWriteKaitaiStruct):
         _pos = self._io.pos()
         self._io.seek(40)
         self._m_header_version = self._io.read_u4le()
-        if not self._m_header_version <= 4:
-            raise kaitaistruct.ValidationGreaterThanError(4, self._m_header_version, self._io, u"/instances/header_version")
+        _ = self._m_header_version
+        if not  ((_ <= 4) or (_ > 8)) :
+            raise kaitaistruct.ValidationExprError(self._m_header_version, self._io, u"/instances/header_version")
         self._io.seek(_pos)
         return getattr(self, '_m_header_version', None)
 

@@ -22,9 +22,15 @@
  * separate vendor boot image, which this Kaitai Struct implementation doesn't
  * parse. Version 4 can declare a boot signature in the header.
  * 
- * For versions 3 and 4, parsing ends where the parts declared in the header end,
- * so the image can be carved out of a partition dump. Data appended after
- * these parts isn't read, for example:
+ * Some images use a variant of the version 0 header. In place of the header
+ * version, this variant contains the size (`dt_size`) of a device tree image,
+ * which is stored after the other parts. Qualcomm's LK bootloader reads this
+ * variant if built without the `OSVERSION_IN_BOOTIMAGE` build option, and
+ * tools such as `mkbootimg.py` of LineageOS 22.2 (with `--dt`) write it.
+ * 
+ * Each part is padded to a whole page. Parsing stops after the padding of the
+ * last part that the header declares, so the image can be carved out of a
+ * partition dump. Data appended after the image isn't read, for example:
  * 
  * * the 16 KiB boot signature that Generic Kernel Image (GKI) certification
  *   [appends](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/gki/certify_bootimg.py#79)
@@ -48,7 +54,7 @@ var AndroidImg = (function() {
     if (!((KaitaiStream.byteArrayCompare(this.magic, new Uint8Array([65, 78, 68, 82, 79, 73, 68, 33])) == 0))) {
       throw new KaitaiStream.ValidationNotEqualError(new Uint8Array([65, 78, 68, 82, 79, 73, 68, 33]), this.magic, this._io, "/seq/0");
     }
-    switch (this.headerVersion < 3) {
+    switch ( ((this.headerVersion < 3) || (this.headerVersion > 8)) ) {
     case true:
       this.body = new BodyV0V1V2(this._io, this, this._root);
       break;
@@ -67,164 +73,140 @@ var AndroidImg = (function() {
       this._read();
     }
     BodyV0V1V2.prototype._read = function() {
-      this.kernel = new Load(this._io, this, this._root);
-      this.ramdisk = new Load(this._io, this, this._root);
-      this.second = new Load(this._io, this, this._root);
-      this.tagsLoad = this._io.readU4le();
+      this.lenKernel = this._io.readU4le();
+      this.kernelAddr = this._io.readU4le();
+      this.lenRamdisk = this._io.readU4le();
+      this.ramdiskAddr = this._io.readU4le();
+      this.lenSecond = this._io.readU4le();
+      this.secondAddr = this._io.readU4le();
+      this.tagsAddr = this._io.readU4le();
       this.pageSize = this._io.readU4le();
+      if (!( ((this.pageSize == 2048) || (this.pageSize == 4096) || (this.pageSize == 8192) || (this.pageSize == 16384) || (this.pageSize == 32768) || (this.pageSize == 65536) || (this.pageSize == 131072)) )) {
+        throw new KaitaiStream.ValidationNotAnyOfError(this.pageSize, this._io, "/types/body_v0_v1_v2/seq/7");
+      }
       this.headerVersion = this._io.readU4le();
       this.osVersion = new OsVersion(this._io, this, this._root);
       this.name = KaitaiStream.bytesToStr(KaitaiStream.bytesTerminate(this._io.readBytes(16), 0, false), "ASCII");
       this.cmdline = KaitaiStream.bytesToStr(KaitaiStream.bytesTerminate(this._io.readBytes(512), 0, false), "ASCII");
-      this.sha = this._io.readBytes(32);
-      this.extraCmdline = KaitaiStream.bytesToStr(KaitaiStream.bytesTerminate(this._io.readBytes(1024), 0, false), "ASCII");
-      if (this.headerVersion > 0) {
-        this.recoveryDtbo = new SizeOffset(this._io, this, this._root);
+      this.id = this._io.readBytes(32);
+      this.extraCmdline = KaitaiStream.bytesTerminate(this._io.readBytes(1024), 0, false);
+      if ( ((this.headerVersion == 1) || (this.headerVersion == 2)) ) {
+        this.lenRecoveryDtbo = this._io.readU4le();
       }
-      if (this.headerVersion > 0) {
-        this.bootHeaderSize = this._io.readU4le();
+      if ( ((this.headerVersion == 1) || (this.headerVersion == 2)) ) {
+        this.ofsRecoveryDtbo = this._io.readU8le();
       }
-      if (this.headerVersion > 1) {
-        this.dtb = new LoadLong(this._io, this, this._root);
+      if ( ((this.headerVersion == 1) || (this.headerVersion == 2)) ) {
+        this.lenHeader = this._io.readU4le();
+      }
+      if (this.headerVersion == 2) {
+        this.lenDtb = this._io.readU4le();
+      }
+      if (this.headerVersion == 2) {
+        this.dtbAddr = this._io.readU8le();
+      }
+      this.headerPadding = this._io.readBytes(this.pageSize - this._io.pos);
+      this.kernelImg = new PaddedPart(this._io, this, this._root, this.lenKernel, this.pageSize);
+      this.ramdiskImg = new PaddedPart(this._io, this, this._root, this.lenRamdisk, this.pageSize);
+      this.secondImg = new PaddedPart(this._io, this, this._root, this.lenSecond, this.pageSize);
+      if (this.headerVersion > 8) {
+        this.dtImg = new PaddedPart(this._io, this, this._root, this.headerVersion, this.pageSize);
+      }
+      if ( (( ((this.headerVersion == 1) || (this.headerVersion == 2)) ) && (this.lenRecoveryDtbo != 0)) ) {
+        this.recoveryDtboOffsetCheck = this._io.readBytes(0);
+        var _ = this.recoveryDtboOffsetCheck;
+        if (!(this._io.pos == this.ofsRecoveryDtbo)) {
+          throw new KaitaiStream.ValidationExprError(this.recoveryDtboOffsetCheck, this._io, "/types/body_v0_v1_v2/seq/24");
+        }
+      }
+      if ( ((this.headerVersion == 1) || (this.headerVersion == 2)) ) {
+        this.recoveryDtboImg = new PaddedPart(this._io, this, this._root, this.lenRecoveryDtbo, this.pageSize);
+      }
+      if (this.headerVersion == 2) {
+        this.dtbImg = new PaddedPart(this._io, this, this._root, this.lenDtb, this.pageSize);
       }
     }
 
     /**
-     * base loading address
+     * The header and each part start at a multiple of the page size, as
+     * the [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#69)
+     * says ("all entities are page_size aligned in flash").
      */
-    Object.defineProperty(BodyV0V1V2.prototype, 'base', {
-      get: function() {
-        if (this._m_base !== undefined)
-          return this._m_base;
-        this._m_base = this.kernel.addr - 32768;
-        return this._m_base;
-      }
-    });
-    Object.defineProperty(BodyV0V1V2.prototype, 'dtbImg', {
-      get: function() {
-        if (this._m_dtbImg !== undefined)
-          return this._m_dtbImg;
-        if ( ((this.headerVersion > 1) && (this.dtb.size > 0)) ) {
-          var _pos = this._io.pos;
-          this._io.seek(Math.floor(((((((this.pageSize + this.kernel.size) + this.ramdisk.size) + this.second.size) + this.recoveryDtbo.size) + this.pageSize) - 1) / this.pageSize) * this.pageSize);
-          this._m_dtbImg = this._io.readBytes(this.dtb.size);
-          this._io.seek(_pos);
-        }
-        return this._m_dtbImg;
-      }
-    });
 
     /**
-     * dtb offset from base
+     * Header version (0, 1 or 2). In the variant with a device tree image
+     * (`dt_img`), this field contains the size of that image (`dt_size`)
+     * instead. This Kaitai Struct implementation takes values above 8 as
+     * such a size.
      */
-    Object.defineProperty(BodyV0V1V2.prototype, 'dtbOffset', {
-      get: function() {
-        if (this._m_dtbOffset !== undefined)
-          return this._m_dtbOffset;
-        if (this.headerVersion > 1) {
-          this._m_dtbOffset = (this.dtb.addr > 0 ? this.dtb.addr - this.base : 0);
-        }
-        return this._m_dtbOffset;
-      }
-    });
-    Object.defineProperty(BodyV0V1V2.prototype, 'kernelImg', {
-      get: function() {
-        if (this._m_kernelImg !== undefined)
-          return this._m_kernelImg;
-        var _pos = this._io.pos;
-        this._io.seek(this.pageSize);
-        this._m_kernelImg = this._io.readBytes(this.kernel.size);
-        this._io.seek(_pos);
-        return this._m_kernelImg;
-      }
-    });
 
     /**
-     * kernel offset from base
+     * OS version (`major`.`minor`.`patch`) and security patch level
+     * (`year`-`month`), packed into 32 bits as the
+     * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#99)
+     * describes.
+     * 
+     * `os_version` is zero if `mkbootimg.py` is given neither an OS
+     * version nor a patch level (both
+     * [default to 0](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#528)).
      */
-    Object.defineProperty(BodyV0V1V2.prototype, 'kernelOffset', {
-      get: function() {
-        if (this._m_kernelOffset !== undefined)
-          return this._m_kernelOffset;
-        this._m_kernelOffset = this.kernel.addr - this.base;
-        return this._m_kernelOffset;
-      }
-    });
-    Object.defineProperty(BodyV0V1V2.prototype, 'ramdiskImg', {
-      get: function() {
-        if (this._m_ramdiskImg !== undefined)
-          return this._m_ramdiskImg;
-        if (this.ramdisk.size > 0) {
-          var _pos = this._io.pos;
-          this._io.seek(Math.floor((((this.pageSize + this.kernel.size) + this.pageSize) - 1) / this.pageSize) * this.pageSize);
-          this._m_ramdiskImg = this._io.readBytes(this.ramdisk.size);
-          this._io.seek(_pos);
-        }
-        return this._m_ramdiskImg;
-      }
-    });
 
     /**
-     * ramdisk offset from base
+     * AOSP's `mkbootimg.py`
+     * [stores a SHA-1 hash](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#229)
+     * of all parts and their sizes in this field. The hash is padded with
+     * zeros to 32 bytes.
+     * 
+     * Other tools may store something else. The
+     * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#121)
+     * lists "timestamp / checksum / sha1 / etc", and osm0sis's `mkbootimg`
+     * can store a
+     * [SHA-256 hash](https://github.com/osm0sis/mkbootimg/blob/2375c167cbcb10d1ea2c357b7f0a90625462f9be/mkbootimg.c#L150)
+     * instead.
      */
-    Object.defineProperty(BodyV0V1V2.prototype, 'ramdiskOffset', {
-      get: function() {
-        if (this._m_ramdiskOffset !== undefined)
-          return this._m_ramdiskOffset;
-        this._m_ramdiskOffset = (this.ramdisk.addr > 0 ? this.ramdisk.addr - this.base : 0);
-        return this._m_ramdiskOffset;
-      }
-    });
-    Object.defineProperty(BodyV0V1V2.prototype, 'recoveryDtboImg', {
-      get: function() {
-        if (this._m_recoveryDtboImg !== undefined)
-          return this._m_recoveryDtboImg;
-        if ( ((this.headerVersion > 0) && (this.recoveryDtbo.size > 0)) ) {
-          var _pos = this._io.pos;
-          this._io.seek(this.recoveryDtbo.offset);
-          this._m_recoveryDtboImg = this._io.readBytes(this.recoveryDtbo.size);
-          this._io.seek(_pos);
-        }
-        return this._m_recoveryDtboImg;
-      }
-    });
-    Object.defineProperty(BodyV0V1V2.prototype, 'secondImg', {
-      get: function() {
-        if (this._m_secondImg !== undefined)
-          return this._m_secondImg;
-        if (this.second.size > 0) {
-          var _pos = this._io.pos;
-          this._io.seek(Math.floor(((((this.pageSize + this.kernel.size) + this.ramdisk.size) + this.pageSize) - 1) / this.pageSize) * this.pageSize);
-          this._m_secondImg = this._io.readBytes(this.second.size);
-          this._io.seek(_pos);
-        }
-        return this._m_secondImg;
-      }
-    });
 
     /**
-     * 2nd bootloader offset from base
+     * Continuation of `cmdline`. Only the bytes before the first null byte
+     * are kept, or all 1024 bytes if there is none.
+     * 
+     * It's read as bytes and not as text because some images have
+     * non-ASCII bytes in this field. For example, TWRP images for the
+     * recovery partition of the Barnes & Noble Nook Tablet, such as
+     * [`twrp-3.0.0-0-acclaim.img`](https://dl.twrp.me/acclaim/twrp-3.0.0-0-acclaim.img.html)
+     * ([archived image](https://web.archive.org/web/20261210185130/https://dl.twrp.me/acclaim/twrp-3.0.0-0-acclaim.img)),
+     * have 1024 `FF` bytes in this field. The field was
+     * [added in 2013](https://android.googlesource.com/platform/system/core/+/d35ce3563b4d86702cec4c8f7031fb8a1c55cac2%5E%21/);
+     * before that, these bytes were part of the padding after the header.
      */
-    Object.defineProperty(BodyV0V1V2.prototype, 'secondOffset', {
-      get: function() {
-        if (this._m_secondOffset !== undefined)
-          return this._m_secondOffset;
-        this._m_secondOffset = (this.second.addr > 0 ? this.second.addr - this.base : 0);
-        return this._m_secondOffset;
-      }
-    });
 
     /**
-     * tags offset from base
+     * Device tree image, e.g. a Qualcomm
+     * [`QCDT`](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/platform/msm_shared/include/dev_tree.h#L37)
+     * or a Samsung [`DTBH`](https://github.com/LineageOS/android_hardware_samsung/blob/66790eac14548304f400261bdd4fa9659b141a9c/dtbhtool/dtbimg.c#L285)
+     * table. For example, the TWRP image
+     * [`twrp-3.0.0-0-hima.img`](https://dl.twrp.me/hima/twrp-3.0.0-0-hima.img.html)
+     * ([archived image](https://web.archive.org/web/20261211152406/https://dl.twrp.me/hima/twrp-3.0.0-0-hima.img))
+     * for the HTC One M9 has a `QCDT` table.
+     * 
+     * Images with this field use a variant of the version 0 header, which
+     * has the size of the device tree image (`dt_size`) in place of
+     * `header_version`. Qualcomm's LK bootloader
+     * [declares `dt_size`](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/app/aboot/bootimg.h#L60-66)
+     * when built without `OSVERSION_IN_BOOTIMAGE`, and it
+     * [reads the device tree image right after the second stage](https://git.codelinaro.org/clo/la/kernel/lk/-/blob/2fc1e3d6a9a4b89faabbd763e4a662965789f951/app/aboot/aboot.c#L2038).
+     * [`mkbootimg.py --dt`](https://github.com/LineageOS/android_system_tools_mkbootimg/blob/68697756a3ad6a2f123534b21ad55b9d4a97f0b5/mkbootimg.py#L222)
+     * of LineageOS 22.2 and osm0sis's
+     * [`mkbootimg --dt`](https://github.com/osm0sis/mkbootimg/blob/2375c167cbcb10d1ea2c357b7f0a90625462f9be/mkbootimg.c#L446)
+     * write this variant.
      */
-    Object.defineProperty(BodyV0V1V2.prototype, 'tagsOffset', {
-      get: function() {
-        if (this._m_tagsOffset !== undefined)
-          return this._m_tagsOffset;
-        this._m_tagsOffset = this.tagsLoad - this.base;
-        return this._m_tagsOffset;
-      }
-    });
+
+    /**
+     * Recovery DTBO or ACPIO image: a device tree or ACPI overlay image.
+     * Recovery images of non-A/B devices need it, as the
+     * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#157)
+     * says. When such a device boots into recovery, the bootloader
+     * [can load this overlay](https://source.android.com/docs/core/architecture/bootloader/recovery-images).
+     */
 
     return BodyV0V1V2;
   })();
@@ -246,15 +228,10 @@ var AndroidImg = (function() {
       this._raw_header = this._io.readBytes(4096 - 8);
       var _io__raw_header = new KaitaiStream(this._raw_header);
       this.header = new HeaderV3V4(_io__raw_header, this, this._root);
-      this.kernelImg = this._io.readBytes(this.header.lenKernel);
-      this.kernelPadding = this._io.readBytes(KaitaiStream.mod(4096 - KaitaiStream.mod(this.header.lenKernel, 4096), 4096));
-      this.ramdiskImg = this._io.readBytes(this.header.lenRamdisk);
-      this.ramdiskPadding = this._io.readBytes(KaitaiStream.mod(4096 - KaitaiStream.mod(this.header.lenRamdisk, 4096), 4096));
+      this.kernelImg = new PaddedPart(this._io, this, this._root, this.header.lenKernel, 4096);
+      this.ramdiskImg = new PaddedPart(this._io, this, this._root, this.header.lenRamdisk, 4096);
       if (this.header.headerVersion > 3) {
-        this.bootSignature = this._io.readBytes(this.header.lenSignature);
-      }
-      if (this.header.headerVersion > 3) {
-        this.bootSignaturePadding = this._io.readBytes(KaitaiStream.mod(4096 - KaitaiStream.mod(this.header.lenSignature, 4096), 4096));
+        this.bootSignature = new PaddedPart(this._io, this, this._root, this.header.lenSignature, 4096);
       }
     }
 
@@ -322,38 +299,6 @@ var AndroidImg = (function() {
     return HeaderV3V4;
   })();
 
-  var Load = AndroidImg.Load = (function() {
-    function Load(_io, _parent, _root) {
-      this._io = _io;
-      this._parent = _parent;
-      this._root = _root;
-
-      this._read();
-    }
-    Load.prototype._read = function() {
-      this.size = this._io.readU4le();
-      this.addr = this._io.readU4le();
-    }
-
-    return Load;
-  })();
-
-  var LoadLong = AndroidImg.LoadLong = (function() {
-    function LoadLong(_io, _parent, _root) {
-      this._io = _io;
-      this._parent = _parent;
-      this._root = _root;
-
-      this._read();
-    }
-    LoadLong.prototype._read = function() {
-      this.size = this._io.readU4le();
-      this.addr = this._io.readU8le();
-    }
-
-    return LoadLong;
-  })();
-
   var OsVersion = AndroidImg.OsVersion = (function() {
     function OsVersion(_io, _parent, _root) {
       this._io = _io;
@@ -409,20 +354,22 @@ var AndroidImg = (function() {
     return OsVersion;
   })();
 
-  var SizeOffset = AndroidImg.SizeOffset = (function() {
-    function SizeOffset(_io, _parent, _root) {
+  var PaddedPart = AndroidImg.PaddedPart = (function() {
+    function PaddedPart(_io, _parent, _root, lenData, pageSize) {
       this._io = _io;
       this._parent = _parent;
       this._root = _root;
+      this.lenData = lenData;
+      this.pageSize = pageSize;
 
       this._read();
     }
-    SizeOffset.prototype._read = function() {
-      this.size = this._io.readU4le();
-      this.offset = this._io.readU8le();
+    PaddedPart.prototype._read = function() {
+      this.data = this._io.readBytes(this.lenData);
+      this.padding = this._io.readBytes(KaitaiStream.mod(this.pageSize - KaitaiStream.mod(this.lenData, this.pageSize), this.pageSize));
     }
 
-    return SizeOffset;
+    return PaddedPart;
   })();
   Object.defineProperty(AndroidImg.prototype, 'headerVersion', {
     get: function() {
@@ -431,8 +378,9 @@ var AndroidImg = (function() {
       var _pos = this._io.pos;
       this._io.seek(40);
       this._m_headerVersion = this._io.readU4le();
-      if (!(this._m_headerVersion <= 4)) {
-        throw new KaitaiStream.ValidationGreaterThanError(4, this._m_headerVersion, this._io, "/instances/header_version");
+      var _ = this._m_headerVersion;
+      if (!( ((_ <= 4) || (_ > 8)) )) {
+        throw new KaitaiStream.ValidationExprError(this._m_headerVersion, this._io, "/instances/header_version");
       }
       this._io.seek(_pos);
       return this._m_headerVersion;
