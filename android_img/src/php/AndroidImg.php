@@ -190,8 +190,8 @@ namespace AndroidImg {
          * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#99)
          * describes.
          * 
-         * `os_version` is zero if `mkbootimg.py` is given neither an OS
-         * version nor a patch level (both
+         * All bits of `os_version` are zero if `mkbootimg.py` is given neither
+         * an OS version nor a patch level (both
          * [default to 0](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#528)).
          */
         public function osVersion() { return $this->_m_osVersion; }
@@ -358,7 +358,8 @@ namespace AndroidImg {
         /**
          * OS version and security patch level, as in versions 0 to 2.
          * 
-         * GKI boot images from Android 13 on set `os_version` to zero, as
+         * GKI boot images from Android 13 on set all bits of `os_version` to
+         * zero, as
          * [documented](https://source.android.com/docs/core/architecture/kernel/gki-android13-5_10-release-builds#boot-image-os-version-spl)
          * for GKI releases. Device builds store the OS version and the security
          * patch level in AVB properties instead.
@@ -380,45 +381,29 @@ namespace AndroidImg {
         }
 
         private function _read() {
-            $this->_m_version = $this->_io->readU4le();
-        }
-        protected $_m_major;
-        public function major() {
-            if ($this->_m_major !== null)
-                return $this->_m_major;
-            $this->_m_major = $this->version() >> 25 & 127;
-            return $this->_m_major;
-        }
-        protected $_m_minor;
-        public function minor() {
-            if ($this->_m_minor !== null)
-                return $this->_m_minor;
-            $this->_m_minor = $this->version() >> 18 & 127;
-            return $this->_m_minor;
-        }
-        protected $_m_month;
-        public function month() {
-            if ($this->_m_month !== null)
-                return $this->_m_month;
-            $this->_m_month = $this->version() & 15;
-            return $this->_m_month;
-        }
-        protected $_m_patch;
-        public function patch() {
-            if ($this->_m_patch !== null)
-                return $this->_m_patch;
-            $this->_m_patch = $this->version() >> 11 & 127;
-            return $this->_m_patch;
+            $this->_m_month = $this->_io->readBitsIntLe(4);
+            $this->_m_yearMinus2000 = $this->_io->readBitsIntLe(7);
+            $this->_m_patch = $this->_io->readBitsIntLe(7);
+            $this->_m_minor = $this->_io->readBitsIntLe(7);
+            $this->_m_major = $this->_io->readBitsIntLe(7);
         }
         protected $_m_year;
         public function year() {
             if ($this->_m_year !== null)
                 return $this->_m_year;
-            $this->_m_year = ($this->version() >> 4 & 127) + 2000;
+            $this->_m_year = 2000 + $this->yearMinus2000();
             return $this->_m_year;
         }
-        protected $_m_version;
-        public function version() { return $this->_m_version; }
+        protected $_m_month;
+        protected $_m_yearMinus2000;
+        protected $_m_patch;
+        protected $_m_minor;
+        protected $_m_major;
+        public function month() { return $this->_m_month; }
+        public function yearMinus2000() { return $this->_m_yearMinus2000; }
+        public function patch() { return $this->_m_patch; }
+        public function minor() { return $this->_m_minor; }
+        public function major() { return $this->_m_major; }
     }
 }
 

@@ -346,8 +346,8 @@ impl AndroidImg_BodyV0V1V2 {
  * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#99)
  * describes.
  * 
- * `os_version` is zero if `mkbootimg.py` is given neither an OS
- * version nor a patch level (both
+ * All bits of `os_version` are zero if `mkbootimg.py` is given neither
+ * an OS version nor a patch level (both
  * [default to 0](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#528)).
  */
 impl AndroidImg_BodyV0V1V2 {
@@ -679,7 +679,8 @@ impl AndroidImg_HeaderV3V4 {
 /**
  * OS version and security patch level, as in versions 0 to 2.
  * 
- * GKI boot images from Android 13 on set `os_version` to zero, as
+ * GKI boot images from Android 13 on set all bits of `os_version` to
+ * zero, as
  * [documented](https://source.android.com/docs/core/architecture/kernel/gki-android13-5_10-release-builds#boot-image-os-version-spl)
  * for GKI releases. Device builds store the OS version and the security
  * patch level in AVB properties instead.
@@ -725,16 +726,12 @@ pub struct AndroidImg_OsVersion {
     pub _root: SharedType<AndroidImg>,
     pub _parent: SharedType<KStructUnit>,
     pub _self: SharedType<Self>,
-    version: RefCell<u32>,
+    month: RefCell<u64>,
+    year_minus_2000: RefCell<u64>,
+    patch: RefCell<u64>,
+    minor: RefCell<u64>,
+    major: RefCell<u64>,
     _io: RefCell<BytesReader>,
-    f_major: Cell<bool>,
-    major: RefCell<i32>,
-    f_minor: Cell<bool>,
-    minor: RefCell<i32>,
-    f_month: Cell<bool>,
-    month: RefCell<i32>,
-    f_patch: Cell<bool>,
-    patch: RefCell<i32>,
     f_year: Cell<bool>,
     year: RefCell<i32>,
 }
@@ -755,67 +752,15 @@ impl KStruct for AndroidImg_OsVersion {
         let _rrc = self_rc._root.get_value().borrow().upgrade();
         let _prc = self_rc._parent.get_value().borrow().upgrade();
         let _r = _rrc.as_ref().unwrap();
-        *self_rc.version.borrow_mut() = _io.read_u4le()?.into();
+        *self_rc.month.borrow_mut() = _io.read_bits_int_le(4)?;
+        *self_rc.year_minus_2000.borrow_mut() = _io.read_bits_int_le(7)?;
+        *self_rc.patch.borrow_mut() = _io.read_bits_int_le(7)?;
+        *self_rc.minor.borrow_mut() = _io.read_bits_int_le(7)?;
+        *self_rc.major.borrow_mut() = _io.read_bits_int_le(7)?;
         Ok(())
     }
 }
 impl AndroidImg_OsVersion {
-    pub fn major(
-        &self
-    ) -> KResult<Ref<'_, i32>> {
-        let _io = self._io.borrow();
-        let _rrc = self._root.get_value().borrow().upgrade();
-        let _prc = self._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        if self.f_major.get() {
-            return Ok(self.major.borrow());
-        }
-        self.f_major.set(true);
-        *self.major.borrow_mut() = (((((*self.version() as u32) >> (25 as u32)) as i32) & (127 as i32))) as i32;
-        Ok(self.major.borrow())
-    }
-    pub fn minor(
-        &self
-    ) -> KResult<Ref<'_, i32>> {
-        let _io = self._io.borrow();
-        let _rrc = self._root.get_value().borrow().upgrade();
-        let _prc = self._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        if self.f_minor.get() {
-            return Ok(self.minor.borrow());
-        }
-        self.f_minor.set(true);
-        *self.minor.borrow_mut() = (((((*self.version() as u32) >> (18 as u32)) as i32) & (127 as i32))) as i32;
-        Ok(self.minor.borrow())
-    }
-    pub fn month(
-        &self
-    ) -> KResult<Ref<'_, i32>> {
-        let _io = self._io.borrow();
-        let _rrc = self._root.get_value().borrow().upgrade();
-        let _prc = self._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        if self.f_month.get() {
-            return Ok(self.month.borrow());
-        }
-        self.f_month.set(true);
-        *self.month.borrow_mut() = (((*self.version() as u32) & (15 as u32))) as i32;
-        Ok(self.month.borrow())
-    }
-    pub fn patch(
-        &self
-    ) -> KResult<Ref<'_, i32>> {
-        let _io = self._io.borrow();
-        let _rrc = self._root.get_value().borrow().upgrade();
-        let _prc = self._parent.get_value().borrow().upgrade();
-        let _r = _rrc.as_ref().unwrap();
-        if self.f_patch.get() {
-            return Ok(self.patch.borrow());
-        }
-        self.f_patch.set(true);
-        *self.patch.borrow_mut() = (((((*self.version() as u32) >> (11 as u32)) as i32) & (127 as i32))) as i32;
-        Ok(self.patch.borrow())
-    }
     pub fn year(
         &self
     ) -> KResult<Ref<'_, i32>> {
@@ -827,13 +772,33 @@ impl AndroidImg_OsVersion {
             return Ok(self.year.borrow());
         }
         self.f_year.set(true);
-        *self.year.borrow_mut() = (((((((*self.version() as u32) >> (4 as u32)) as i32) & (127 as i32)) as i32) + (2000 as i32))) as i32;
+        *self.year.borrow_mut() = (((2000 as i32) + (*self.year_minus_2000() as i32))) as i32;
         Ok(self.year.borrow())
     }
 }
 impl AndroidImg_OsVersion {
-    pub fn version(&self) -> Ref<'_, u32> {
-        self.version.borrow()
+    pub fn month(&self) -> Ref<'_, u64> {
+        self.month.borrow()
+    }
+}
+impl AndroidImg_OsVersion {
+    pub fn year_minus_2000(&self) -> Ref<'_, u64> {
+        self.year_minus_2000.borrow()
+    }
+}
+impl AndroidImg_OsVersion {
+    pub fn patch(&self) -> Ref<'_, u64> {
+        self.patch.borrow()
+    }
+}
+impl AndroidImg_OsVersion {
+    pub fn minor(&self) -> Ref<'_, u64> {
+        self.minor.borrow()
+    }
+}
+impl AndroidImg_OsVersion {
+    pub fn major(&self) -> Ref<'_, u64> {
+        self.major.borrow()
     }
 }
 impl AndroidImg_OsVersion {

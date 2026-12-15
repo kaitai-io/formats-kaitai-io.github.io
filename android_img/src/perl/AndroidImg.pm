@@ -460,47 +460,43 @@ sub new {
 sub _read {
     my ($self) = @_;
 
-    $self->{version} = $self->{_io}->read_u4le();
-}
-
-sub major {
-    my ($self) = @_;
-    return $self->{major} if ($self->{major});
-    $self->{major} = $self->version() >> 25 & 127;
-    return $self->{major};
-}
-
-sub minor {
-    my ($self) = @_;
-    return $self->{minor} if ($self->{minor});
-    $self->{minor} = $self->version() >> 18 & 127;
-    return $self->{minor};
-}
-
-sub month {
-    my ($self) = @_;
-    return $self->{month} if ($self->{month});
-    $self->{month} = $self->version() & 15;
-    return $self->{month};
-}
-
-sub patch {
-    my ($self) = @_;
-    return $self->{patch} if ($self->{patch});
-    $self->{patch} = $self->version() >> 11 & 127;
-    return $self->{patch};
+    $self->{month} = $self->{_io}->read_bits_int_le(4);
+    $self->{year_minus_2000} = $self->{_io}->read_bits_int_le(7);
+    $self->{patch} = $self->{_io}->read_bits_int_le(7);
+    $self->{minor} = $self->{_io}->read_bits_int_le(7);
+    $self->{major} = $self->{_io}->read_bits_int_le(7);
 }
 
 sub year {
     my ($self) = @_;
     return $self->{year} if ($self->{year});
-    $self->{year} = ($self->version() >> 4 & 127) + 2000;
+    $self->{year} = 2000 + $self->year_minus_2000();
     return $self->{year};
 }
 
-sub version {
+sub month {
     my ($self) = @_;
-    return $self->{version};
+    return $self->{month};
+}
+
+sub year_minus_2000 {
+    my ($self) = @_;
+    return $self->{year_minus_2000};
+}
+
+sub patch {
+    my ($self) = @_;
+    return $self->{patch};
+}
+
+sub minor {
+    my ($self) = @_;
+    return $self->{minor};
+}
+
+sub major {
+    my ($self) = @_;
+    return $self->{major};
 }
 
 ########################################################################

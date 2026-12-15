@@ -566,7 +566,11 @@ class AndroidImg(ReadWriteKaitaiStruct):
             self._root = _root
 
         def _read(self):
-            self.version = self._io.read_u4le()
+            self.month = self._io.read_bits_int_le(4)
+            self.year_minus_2000 = self._io.read_bits_int_le(7)
+            self.patch = self._io.read_bits_int_le(7)
+            self.minor = self._io.read_bits_int_le(7)
+            self.major = self._io.read_bits_int_le(7)
             self._dirty = False
 
 
@@ -576,58 +580,22 @@ class AndroidImg(ReadWriteKaitaiStruct):
 
         def _write__seq(self, io=None):
             super(AndroidImg.OsVersion, self)._write__seq(io)
-            self._io.write_u4le(self.version)
+            self._io.write_bits_int_le(4, self.month)
+            self._io.write_bits_int_le(7, self.year_minus_2000)
+            self._io.write_bits_int_le(7, self.patch)
+            self._io.write_bits_int_le(7, self.minor)
+            self._io.write_bits_int_le(7, self.major)
 
 
         def _check(self):
             self._dirty = False
 
         @property
-        def major(self):
-            if hasattr(self, '_m_major'):
-                return self._m_major
-
-            self._m_major = self.version >> 25 & 127
-            return getattr(self, '_m_major', None)
-
-        def _invalidate_major(self):
-            del self._m_major
-        @property
-        def minor(self):
-            if hasattr(self, '_m_minor'):
-                return self._m_minor
-
-            self._m_minor = self.version >> 18 & 127
-            return getattr(self, '_m_minor', None)
-
-        def _invalidate_minor(self):
-            del self._m_minor
-        @property
-        def month(self):
-            if hasattr(self, '_m_month'):
-                return self._m_month
-
-            self._m_month = self.version & 15
-            return getattr(self, '_m_month', None)
-
-        def _invalidate_month(self):
-            del self._m_month
-        @property
-        def patch(self):
-            if hasattr(self, '_m_patch'):
-                return self._m_patch
-
-            self._m_patch = self.version >> 11 & 127
-            return getattr(self, '_m_patch', None)
-
-        def _invalidate_patch(self):
-            del self._m_patch
-        @property
         def year(self):
             if hasattr(self, '_m_year'):
                 return self._m_year
 
-            self._m_year = (self.version >> 4 & 127) + 2000
+            self._m_year = 2000 + self.year_minus_2000
             return getattr(self, '_m_year', None)
 
         def _invalidate_year(self):

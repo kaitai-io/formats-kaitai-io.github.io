@@ -481,8 +481,8 @@ partition</li>
 <span class="w">    </span><span class="c1"># [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#99)</span>
 <span class="w">    </span><span class="c1"># describes.</span>
 <span class="w">    </span><span class="c1"># </span>
-<span class="w">    </span><span class="c1"># `os_version` is zero if `mkbootimg.py` is given neither an OS</span>
-<span class="w">    </span><span class="c1"># version nor a patch level (both</span>
+<span class="w">    </span><span class="c1"># All bits of `os_version` are zero if `mkbootimg.py` is given neither</span>
+<span class="w">    </span><span class="c1"># an OS version nor a patch level (both</span>
 <span class="w">    </span><span class="c1"># [default to 0](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#528)).</span>
 <span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:os_version</span>
 <span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:name</span>
@@ -633,7 +633,8 @@ partition</li>
 <span class="w">    </span><span class="c1">##</span>
 <span class="w">    </span><span class="c1"># OS version and security patch level, as in versions 0 to 2.</span>
 <span class="w">    </span><span class="c1"># </span>
-<span class="w">    </span><span class="c1"># GKI boot images from Android 13 on set `os_version` to zero, as</span>
+<span class="w">    </span><span class="c1"># GKI boot images from Android 13 on set all bits of `os_version` to</span>
+<span class="w">    </span><span class="c1"># zero, as</span>
 <span class="w">    </span><span class="c1"># [documented](https://source.android.com/docs/core/architecture/kernel/gki-android13-5_10-release-builds#boot-image-os-version-spl)</span>
 <span class="w">    </span><span class="c1"># for GKI releases. Device builds store the OS version and the security</span>
 <span class="w">    </span><span class="c1"># patch level in AVB properties instead.</span>
@@ -651,35 +652,23 @@ partition</li>
 <span class="w">    </span><span class="k">end</span>
 
 <span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="n">_read</span>
-<span class="w">      </span><span class="vi">@version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_u4le</span>
+<span class="w">      </span><span class="vi">@month</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bits_int_le</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@year_minus_2000</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bits_int_le</span><span class="p">(</span><span class="mi">7</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@patch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bits_int_le</span><span class="p">(</span><span class="mi">7</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@minor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bits_int_le</span><span class="p">(</span><span class="mi">7</span><span class="p">)</span>
+<span class="w">      </span><span class="vi">@major</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="vi">@_io</span><span class="o">.</span><span class="n">read_bits_int_le</span><span class="p">(</span><span class="mi">7</span><span class="p">)</span>
 <span class="w">      </span><span class="nb">self</span>
-<span class="w">    </span><span class="k">end</span>
-<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">major</span>
-<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="vi">@major</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@major</span><span class="o">.</span><span class="n">nil?</span>
-<span class="w">      </span><span class="vi">@major</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">25</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mi">127</span>
-<span class="w">      </span><span class="vi">@major</span>
-<span class="w">    </span><span class="k">end</span>
-<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">minor</span>
-<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="vi">@minor</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@minor</span><span class="o">.</span><span class="n">nil?</span>
-<span class="w">      </span><span class="vi">@minor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">18</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mi">127</span>
-<span class="w">      </span><span class="vi">@minor</span>
-<span class="w">    </span><span class="k">end</span>
-<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">month</span>
-<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="vi">@month</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@month</span><span class="o">.</span><span class="n">nil?</span>
-<span class="w">      </span><span class="vi">@month</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mi">15</span>
-<span class="w">      </span><span class="vi">@month</span>
-<span class="w">    </span><span class="k">end</span>
-<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">patch</span>
-<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="vi">@patch</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@patch</span><span class="o">.</span><span class="n">nil?</span>
-<span class="w">      </span><span class="vi">@patch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">11</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mi">127</span>
-<span class="w">      </span><span class="vi">@patch</span>
 <span class="w">    </span><span class="k">end</span>
 <span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">year</span>
 <span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="vi">@year</span><span class="w"> </span><span class="k">unless</span><span class="w"> </span><span class="vi">@year</span><span class="o">.</span><span class="n">nil?</span>
-<span class="w">      </span><span class="vi">@year</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">version</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mi">127</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">2000</span>
+<span class="w">      </span><span class="vi">@year</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2000</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">year_minus_2000</span>
 <span class="w">      </span><span class="vi">@year</span>
 <span class="w">    </span><span class="k">end</span>
-<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:version</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:month</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:year_minus_2000</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:patch</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:minor</span>
+<span class="w">    </span><span class="kp">attr_reader</span><span class="w"> </span><span class="ss">:major</span>
 <span class="w">  </span><span class="k">end</span>
 <span class="w">  </span><span class="k">class</span><span class="w"> </span><span class="nc">PaddedPart</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="no">Kaitai</span><span class="o">::</span><span class="no">Struct</span><span class="o">::</span><span class="no">Struct</span>
 <span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">initialize</span><span class="p">(</span><span class="n">_io</span><span class="p">,</span><span class="w"> </span><span class="n">_parent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kp">nil</span><span class="p">,</span><span class="w"> </span><span class="n">_root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kp">nil</span><span class="p">,</span><span class="w"> </span><span class="n">len_data</span><span class="p">,</span><span class="w"> </span><span class="n">page_size</span><span class="p">)</span>

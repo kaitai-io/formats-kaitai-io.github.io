@@ -215,16 +215,16 @@ void android_img_t::header_v3_v4_t::_clean_up() {
 android_img_t::os_version_t::os_version_t(kaitai::kstream* p__io, kaitai::kstruct* p__parent, android_img_t* p__root) : kaitai::kstruct(p__io) {
     m__parent = p__parent;
     m__root = p__root;
-    f_major = false;
-    f_minor = false;
-    f_month = false;
-    f_patch = false;
     f_year = false;
     _read();
 }
 
 void android_img_t::os_version_t::_read() {
-    m_version = m__io->read_u4le();
+    m_month = m__io->read_bits_int_le(4);
+    m_year_minus_2000 = m__io->read_bits_int_le(7);
+    m_patch = m__io->read_bits_int_le(7);
+    m_minor = m__io->read_bits_int_le(7);
+    m_major = m__io->read_bits_int_le(7);
 }
 
 android_img_t::os_version_t::~os_version_t() {
@@ -234,43 +234,11 @@ android_img_t::os_version_t::~os_version_t() {
 void android_img_t::os_version_t::_clean_up() {
 }
 
-int32_t android_img_t::os_version_t::major() {
-    if (f_major)
-        return m_major;
-    f_major = true;
-    m_major = version() >> 25 & 127;
-    return m_major;
-}
-
-int32_t android_img_t::os_version_t::minor() {
-    if (f_minor)
-        return m_minor;
-    f_minor = true;
-    m_minor = version() >> 18 & 127;
-    return m_minor;
-}
-
-int32_t android_img_t::os_version_t::month() {
-    if (f_month)
-        return m_month;
-    f_month = true;
-    m_month = version() & 15;
-    return m_month;
-}
-
-int32_t android_img_t::os_version_t::patch() {
-    if (f_patch)
-        return m_patch;
-    f_patch = true;
-    m_patch = version() >> 11 & 127;
-    return m_patch;
-}
-
 int32_t android_img_t::os_version_t::year() {
     if (f_year)
         return m_year;
     f_year = true;
-    m_year = (version() >> 4 & 127) + 2000;
+    m_year = 2000 + year_minus_2000();
     return m_year;
 }
 

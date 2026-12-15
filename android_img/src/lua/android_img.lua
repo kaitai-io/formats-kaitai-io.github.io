@@ -156,8 +156,8 @@ end
 -- [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#99)
 -- describes.
 -- 
--- `os_version` is zero if `mkbootimg.py` is given neither an OS
--- version nor a patch level (both
+-- All bits of `os_version` are zero if `mkbootimg.py` is given neither
+-- an OS version nor a patch level (both
 -- [default to 0](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#528)).
 -- 
 -- AOSP's `mkbootimg.py`
@@ -282,7 +282,8 @@ end
 -- 
 -- OS version and security patch level, as in versions 0 to 2.
 -- 
--- GKI boot images from Android 13 on set `os_version` to zero, as
+-- GKI boot images from Android 13 on set all bits of `os_version` to
+-- zero, as
 -- [documented](https://source.android.com/docs/core/architecture/kernel/gki-android13-5_10-release-builds#boot-image-os-version-spl)
 -- for GKI releases. Device builds store the OS version and the security
 -- patch level in AVB properties instead.
@@ -297,47 +298,11 @@ function AndroidImg.OsVersion:_init(io, parent, root)
 end
 
 function AndroidImg.OsVersion:_read()
-  self.version = self._io:read_u4le()
-end
-
-AndroidImg.OsVersion.property.major = {}
-function AndroidImg.OsVersion.property.major:get()
-  if self._m_major ~= nil then
-    return self._m_major
-  end
-
-  self._m_major = self.version >> 25 & 127
-  return self._m_major
-end
-
-AndroidImg.OsVersion.property.minor = {}
-function AndroidImg.OsVersion.property.minor:get()
-  if self._m_minor ~= nil then
-    return self._m_minor
-  end
-
-  self._m_minor = self.version >> 18 & 127
-  return self._m_minor
-end
-
-AndroidImg.OsVersion.property.month = {}
-function AndroidImg.OsVersion.property.month:get()
-  if self._m_month ~= nil then
-    return self._m_month
-  end
-
-  self._m_month = self.version & 15
-  return self._m_month
-end
-
-AndroidImg.OsVersion.property.patch = {}
-function AndroidImg.OsVersion.property.patch:get()
-  if self._m_patch ~= nil then
-    return self._m_patch
-  end
-
-  self._m_patch = self.version >> 11 & 127
-  return self._m_patch
+  self.month = self._io:read_bits_int_le(4)
+  self.year_minus_2000 = self._io:read_bits_int_le(7)
+  self.patch = self._io:read_bits_int_le(7)
+  self.minor = self._io:read_bits_int_le(7)
+  self.major = self._io:read_bits_int_le(7)
 end
 
 AndroidImg.OsVersion.property.year = {}
@@ -346,7 +311,7 @@ function AndroidImg.OsVersion.property.year:get()
     return self._m_year
   end
 
-  self._m_year = (self.version >> 4 & 127) + 2000
+  self._m_year = 2000 + self.year_minus_2000
   return self._m_year
 end
 

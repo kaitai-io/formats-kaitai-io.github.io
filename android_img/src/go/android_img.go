@@ -377,8 +377,8 @@ func (this *AndroidImg_BodyV0V1V2) Read(io *kaitai.Stream, parent *AndroidImg, r
  * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#99)
  * describes.
  * 
- * `os_version` is zero if `mkbootimg.py` is given neither an OS
- * version nor a patch level (both
+ * All bits of `os_version` are zero if `mkbootimg.py` is given neither
+ * an OS version nor a patch level (both
  * [default to 0](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#528)).
  */
 
@@ -608,24 +608,21 @@ func (this *AndroidImg_HeaderV3V4) Read(io *kaitai.Stream, parent *AndroidImg_Bo
 /**
  * OS version and security patch level, as in versions 0 to 2.
  * 
- * GKI boot images from Android 13 on set `os_version` to zero, as
+ * GKI boot images from Android 13 on set all bits of `os_version` to
+ * zero, as
  * [documented](https://source.android.com/docs/core/architecture/kernel/gki-android13-5_10-release-builds#boot-image-os-version-spl)
  * for GKI releases. Device builds store the OS version and the security
  * patch level in AVB properties instead.
  */
 type AndroidImg_OsVersion struct {
-	Version uint32
+	Month uint64
+	YearMinus2000 uint64
+	Patch uint64
+	Minor uint64
+	Major uint64
 	_io *kaitai.Stream
 	_root *AndroidImg
 	_parent kaitai.Struct
-	_f_major bool
-	major int
-	_f_minor bool
-	minor int
-	_f_month bool
-	month int
-	_f_patch bool
-	patch int
 	_f_year bool
 	year int
 }
@@ -643,51 +640,39 @@ func (this *AndroidImg_OsVersion) Read(io *kaitai.Stream, parent kaitai.Struct, 
 	this._parent = parent
 	this._root = root
 
-	tmp49, err := this._io.ReadU4le()
+	tmp49, err := this._io.ReadBitsIntLe(4)
 	if err != nil {
 		return err
 	}
-	this.Version = uint32(tmp49)
+	this.Month = tmp49
+	tmp50, err := this._io.ReadBitsIntLe(7)
+	if err != nil {
+		return err
+	}
+	this.YearMinus2000 = tmp50
+	tmp51, err := this._io.ReadBitsIntLe(7)
+	if err != nil {
+		return err
+	}
+	this.Patch = tmp51
+	tmp52, err := this._io.ReadBitsIntLe(7)
+	if err != nil {
+		return err
+	}
+	this.Minor = tmp52
+	tmp53, err := this._io.ReadBitsIntLe(7)
+	if err != nil {
+		return err
+	}
+	this.Major = tmp53
 	return err
-}
-func (this *AndroidImg_OsVersion) Major() (v int, err error) {
-	if (this._f_major) {
-		return this.major, nil
-	}
-	this._f_major = true
-	this.major = int((this.Version >> 25) & 127)
-	return this.major, nil
-}
-func (this *AndroidImg_OsVersion) Minor() (v int, err error) {
-	if (this._f_minor) {
-		return this.minor, nil
-	}
-	this._f_minor = true
-	this.minor = int((this.Version >> 18) & 127)
-	return this.minor, nil
-}
-func (this *AndroidImg_OsVersion) Month() (v int, err error) {
-	if (this._f_month) {
-		return this.month, nil
-	}
-	this._f_month = true
-	this.month = int(this.Version & 15)
-	return this.month, nil
-}
-func (this *AndroidImg_OsVersion) Patch() (v int, err error) {
-	if (this._f_patch) {
-		return this.patch, nil
-	}
-	this._f_patch = true
-	this.patch = int((this.Version >> 11) & 127)
-	return this.patch, nil
 }
 func (this *AndroidImg_OsVersion) Year() (v int, err error) {
 	if (this._f_year) {
 		return this.year, nil
 	}
 	this._f_year = true
-	this.year = int((this.Version >> 4) & 127 + 2000)
+	this.year = int(2000 + this.YearMinus2000)
 	return this.year, nil
 }
 type AndroidImg_PaddedPart struct {
@@ -715,25 +700,25 @@ func (this *AndroidImg_PaddedPart) Read(io *kaitai.Stream, parent kaitai.Struct,
 	this._parent = parent
 	this._root = root
 
-	tmp50, err := this._io.ReadBytes(int(this.LenData))
+	tmp54, err := this._io.ReadBytes(int(this.LenData))
 	if err != nil {
 		return err
 	}
-	tmp50 = tmp50
-	this.Data = tmp50
-	tmp52 := this.LenData % this.PageSize
-	if tmp52 < 0 {
-		tmp52 += this.PageSize
+	tmp54 = tmp54
+	this.Data = tmp54
+	tmp56 := this.LenData % this.PageSize
+	if tmp56 < 0 {
+		tmp56 += this.PageSize
 	}
-	tmp51 := (this.PageSize - tmp52) % this.PageSize
-	if tmp51 < 0 {
-		tmp51 += this.PageSize
+	tmp55 := (this.PageSize - tmp56) % this.PageSize
+	if tmp55 < 0 {
+		tmp55 += this.PageSize
 	}
-	tmp53, err := this._io.ReadBytes(int(tmp51))
+	tmp57, err := this._io.ReadBytes(int(tmp55))
 	if err != nil {
 		return err
 	}
-	tmp53 = tmp53
-	this.Padding = tmp53
+	tmp57 = tmp57
+	this.Padding = tmp57
 	return err
 }

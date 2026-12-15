@@ -102,27 +102,15 @@ android_img__seq_body_switch [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACIN
 
 			os_version__seq [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
 				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
-				<TR><TD PORT="version_pos">0</TD><TD PORT="version_size">4</TD><TD>u4le</TD><TD PORT="version_type">version</TD></TR>
-			</TABLE>>];
-			os_version__inst__major [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
-				<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
-				<TR><TD>major</TD><TD>version &gt;&gt; 25 &amp; 127</TD></TR>
-			</TABLE>>];
-			os_version__inst__minor [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
-				<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
-				<TR><TD>minor</TD><TD>version &gt;&gt; 18 &amp; 127</TD></TR>
-			</TABLE>>];
-			os_version__inst__month [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
-				<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
-				<TR><TD>month</TD><TD>version &amp; 15</TD></TR>
-			</TABLE>>];
-			os_version__inst__patch [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
-				<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
-				<TR><TD>patch</TD><TD>version &gt;&gt; 11 &amp; 127</TD></TR>
+				<TR><TD PORT="month_pos">0</TD><TD PORT="month_size">4b</TD><TD>b4le</TD><TD PORT="month_type">month</TD></TR>
+				<TR><TD PORT="year_minus_2000_pos">0:4</TD><TD PORT="year_minus_2000_size">7b</TD><TD>b7le</TD><TD PORT="year_minus_2000_type">year_minus_2000</TD></TR>
+				<TR><TD PORT="patch_pos">1:3</TD><TD PORT="patch_size">7b</TD><TD>b7le</TD><TD PORT="patch_type">patch</TD></TR>
+				<TR><TD PORT="minor_pos">2:2</TD><TD PORT="minor_size">7b</TD><TD>b7le</TD><TD PORT="minor_type">minor</TD></TR>
+				<TR><TD PORT="major_pos">3:1</TD><TD PORT="major_size">7b</TD><TD>b7le</TD><TD PORT="major_type">major</TD></TR>
 			</TABLE>>];
 			os_version__inst__year [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
 				<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
-				<TR><TD>year</TD><TD>(version &gt;&gt; 4 &amp; 127) + 2000</TD></TR>
+				<TR><TD>year</TD><TD>2000 + year_minus_2000</TD></TR>
 			</TABLE>>];
 		}
 		subgraph cluster__padded_part {
@@ -167,11 +155,7 @@ android_img__seq_body_switch [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACIN
 	header_v3_v4__seq:header_version_type -> body_v3_v4__seq:boot_signature__if [color="#404040"];
 	header_v3_v4__seq:os_version_type -> os_version__seq [style=bold];
 	header_v3_v4__seq:header_version_type -> header_v3_v4__seq:len_signature__if [color="#404040"];
-	os_version__seq:version_type -> os_version__inst__major [color="#404040"];
-	os_version__seq:version_type -> os_version__inst__minor [color="#404040"];
-	os_version__seq:version_type -> os_version__inst__month [color="#404040"];
-	os_version__seq:version_type -> os_version__inst__patch [color="#404040"];
-	os_version__seq:version_type -> os_version__inst__year [color="#404040"];
+	os_version__seq:year_minus_2000_type -> os_version__inst__year [color="#404040"];
 	padded_part__params:len_data_type -> padded_part__seq:data_size [color="#404040"];
 	padded_part__params:page_size_type -> padded_part__seq:padding_size [color="#404040"];
 	padded_part__params:len_data_type -> padded_part__seq:padding_size [color="#404040"];

@@ -267,50 +267,22 @@ class AndroidImg(KaitaiStruct):
             self._read()
 
         def _read(self):
-            self.version = self._io.read_u4le()
+            self.month = self._io.read_bits_int_le(4)
+            self.year_minus_2000 = self._io.read_bits_int_le(7)
+            self.patch = self._io.read_bits_int_le(7)
+            self.minor = self._io.read_bits_int_le(7)
+            self.major = self._io.read_bits_int_le(7)
 
 
         def _fetch_instances(self):
             pass
 
         @property
-        def major(self):
-            if hasattr(self, '_m_major'):
-                return self._m_major
-
-            self._m_major = self.version >> 25 & 127
-            return getattr(self, '_m_major', None)
-
-        @property
-        def minor(self):
-            if hasattr(self, '_m_minor'):
-                return self._m_minor
-
-            self._m_minor = self.version >> 18 & 127
-            return getattr(self, '_m_minor', None)
-
-        @property
-        def month(self):
-            if hasattr(self, '_m_month'):
-                return self._m_month
-
-            self._m_month = self.version & 15
-            return getattr(self, '_m_month', None)
-
-        @property
-        def patch(self):
-            if hasattr(self, '_m_patch'):
-                return self._m_patch
-
-            self._m_patch = self.version >> 11 & 127
-            return getattr(self, '_m_patch', None)
-
-        @property
         def year(self):
             if hasattr(self, '_m_year'):
                 return self._m_year
 
-            self._m_year = (self.version >> 4 & 127) + 2000
+            self._m_year = 2000 + self.year_minus_2000
             return getattr(self, '_m_year', None)
 
 

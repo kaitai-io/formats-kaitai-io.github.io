@@ -249,8 +249,8 @@ public class AndroidImg extends KaitaiStruct {
          * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#99)
          * describes.
          * 
-         * `os_version` is zero if `mkbootimg.py` is given neither an OS
-         * version nor a patch level (both
+         * All bits of `os_version` are zero if `mkbootimg.py` is given neither
+         * an OS version nor a patch level (both
          * [default to 0](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#528)).
          */
         public OsVersion osVersion() { return osVersion; }
@@ -467,7 +467,8 @@ public class AndroidImg extends KaitaiStruct {
         /**
          * OS version and security patch level, as in versions 0 to 2.
          * 
-         * GKI boot images from Android 13 on set `os_version` to zero, as
+         * GKI boot images from Android 13 on set all bits of `os_version` to
+         * zero, as
          * [documented](https://source.android.com/docs/core/architecture/kernel/gki-android13-5_10-release-builds#boot-image-os-version-spl)
          * for GKI releases. Device builds store the OS version and the security
          * patch level in AVB properties instead.
@@ -501,50 +502,34 @@ public class AndroidImg extends KaitaiStruct {
             _read();
         }
         private void _read() {
-            this.version = this._io.readU4le();
+            this.month = this._io.readBitsIntLe(4);
+            this.yearMinus2000 = this._io.readBitsIntLe(7);
+            this.patch = this._io.readBitsIntLe(7);
+            this.minor = this._io.readBitsIntLe(7);
+            this.major = this._io.readBitsIntLe(7);
         }
 
         public void _fetchInstances() {
-        }
-        private Integer major;
-        public Integer major() {
-            if (this.major != null)
-                return this.major;
-            this.major = ((Number) (version() >> 25 & 127)).intValue();
-            return this.major;
-        }
-        private Integer minor;
-        public Integer minor() {
-            if (this.minor != null)
-                return this.minor;
-            this.minor = ((Number) (version() >> 18 & 127)).intValue();
-            return this.minor;
-        }
-        private Integer month;
-        public Integer month() {
-            if (this.month != null)
-                return this.month;
-            this.month = ((Number) (version() & 15)).intValue();
-            return this.month;
-        }
-        private Integer patch;
-        public Integer patch() {
-            if (this.patch != null)
-                return this.patch;
-            this.patch = ((Number) (version() >> 11 & 127)).intValue();
-            return this.patch;
         }
         private Integer year;
         public Integer year() {
             if (this.year != null)
                 return this.year;
-            this.year = ((Number) ((version() >> 4 & 127) + 2000)).intValue();
+            this.year = ((Number) (2000 + yearMinus2000())).intValue();
             return this.year;
         }
-        private long version;
+        private long month;
+        private long yearMinus2000;
+        private long patch;
+        private long minor;
+        private long major;
         private AndroidImg _root;
         private KaitaiStruct _parent;
-        public long version() { return version; }
+        public long month() { return month; }
+        public long yearMinus2000() { return yearMinus2000; }
+        public long patch() { return patch; }
+        public long minor() { return minor; }
+        public long major() { return major; }
         public AndroidImg _root() { return _root; }
         public KaitaiStruct _parent() { return _parent; }
     }

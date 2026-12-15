@@ -190,8 +190,8 @@ public:
          * [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#99)
          * describes.
          * 
-         * `os_version` is zero if `mkbootimg.py` is given neither an OS
-         * version nor a patch level (both
+         * All bits of `os_version` are zero if `mkbootimg.py` is given neither
+         * an OS version nor a patch level (both
          * [default to 0](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#528)).
          */
         os_version_t* os_version() const { return m_os_version.get(); }
@@ -384,7 +384,8 @@ public:
         /**
          * OS version and security patch level, as in versions 0 to 2.
          * 
-         * GKI boot images from Android 13 on set `os_version` to zero, as
+         * GKI boot images from Android 13 on set all bits of `os_version` to
+         * zero, as
          * [documented](https://source.android.com/docs/core/architecture/kernel/gki-android13-5_10-release-builds#boot-image-os-version-spl)
          * for GKI releases. Device builds store the OS version and the security
          * patch level in AVB properties instead.
@@ -413,34 +414,6 @@ public:
         ~os_version_t();
 
     private:
-        bool f_major;
-        int32_t m_major;
-
-    public:
-        int32_t major();
-
-    private:
-        bool f_minor;
-        int32_t m_minor;
-
-    public:
-        int32_t minor();
-
-    private:
-        bool f_month;
-        int32_t m_month;
-
-    public:
-        int32_t month();
-
-    private:
-        bool f_patch;
-        int32_t m_patch;
-
-    public:
-        int32_t patch();
-
-    private:
         bool f_year;
         int32_t m_year;
 
@@ -448,12 +421,20 @@ public:
         int32_t year();
 
     private:
-        uint32_t m_version;
+        uint64_t m_month;
+        uint64_t m_year_minus_2000;
+        uint64_t m_patch;
+        uint64_t m_minor;
+        uint64_t m_major;
         android_img_t* m__root;
         kaitai::kstruct* m__parent;
 
     public:
-        uint32_t version() const { return m_version; }
+        uint64_t month() const { return m_month; }
+        uint64_t year_minus_2000() const { return m_year_minus_2000; }
+        uint64_t patch() const { return m_patch; }
+        uint64_t minor() const { return m_minor; }
+        uint64_t major() const { return m_major; }
         android_img_t* _root() const { return m__root; }
         kaitai::kstruct* _parent() const { return m__parent; }
     };

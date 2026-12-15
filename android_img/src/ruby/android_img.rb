@@ -138,8 +138,8 @@ class AndroidImg < Kaitai::Struct::Struct
     # [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#99)
     # describes.
     # 
-    # `os_version` is zero if `mkbootimg.py` is given neither an OS
-    # version nor a patch level (both
+    # All bits of `os_version` are zero if `mkbootimg.py` is given neither
+    # an OS version nor a patch level (both
     # [default to 0](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#528)).
     attr_reader :os_version
     attr_reader :name
@@ -290,7 +290,8 @@ class AndroidImg < Kaitai::Struct::Struct
     ##
     # OS version and security patch level, as in versions 0 to 2.
     # 
-    # GKI boot images from Android 13 on set `os_version` to zero, as
+    # GKI boot images from Android 13 on set all bits of `os_version` to
+    # zero, as
     # [documented](https://source.android.com/docs/core/architecture/kernel/gki-android13-5_10-release-builds#boot-image-os-version-spl)
     # for GKI releases. Device builds store the OS version and the security
     # patch level in AVB properties instead.
@@ -308,35 +309,23 @@ class AndroidImg < Kaitai::Struct::Struct
     end
 
     def _read
-      @version = @_io.read_u4le
+      @month = @_io.read_bits_int_le(4)
+      @year_minus_2000 = @_io.read_bits_int_le(7)
+      @patch = @_io.read_bits_int_le(7)
+      @minor = @_io.read_bits_int_le(7)
+      @major = @_io.read_bits_int_le(7)
       self
-    end
-    def major
-      return @major unless @major.nil?
-      @major = version >> 25 & 127
-      @major
-    end
-    def minor
-      return @minor unless @minor.nil?
-      @minor = version >> 18 & 127
-      @minor
-    end
-    def month
-      return @month unless @month.nil?
-      @month = version & 15
-      @month
-    end
-    def patch
-      return @patch unless @patch.nil?
-      @patch = version >> 11 & 127
-      @patch
     end
     def year
       return @year unless @year.nil?
-      @year = (version >> 4 & 127) + 2000
+      @year = 2000 + year_minus_2000
       @year
     end
-    attr_reader :version
+    attr_reader :month
+    attr_reader :year_minus_2000
+    attr_reader :patch
+    attr_reader :minor
+    attr_reader :major
   end
   class PaddedPart < Kaitai::Struct::Struct
     def initialize(_io, _parent = nil, _root = nil, len_data, page_size)

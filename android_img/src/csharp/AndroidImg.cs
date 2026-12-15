@@ -203,8 +203,8 @@ namespace Kaitai
             /// [comment in `bootimg.h`](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/include/bootimg/bootimg.h#99)
             /// describes.
             /// 
-            /// `os_version` is zero if `mkbootimg.py` is given neither an OS
-            /// version nor a patch level (both
+            /// All bits of `os_version` are zero if `mkbootimg.py` is given neither
+            /// an OS version nor a patch level (both
             /// [default to 0](https://android.googlesource.com/platform/system/tools/mkbootimg/+/9347fe9841edf51f8386c55a9ef9b6af457c2b9f/mkbootimg.py#528)).
             /// </summary>
             public OsVersion OsVersion { get { return _osVersion; } }
@@ -403,7 +403,8 @@ namespace Kaitai
             /// <summary>
             /// OS version and security patch level, as in versions 0 to 2.
             /// 
-            /// GKI boot images from Android 13 on set `os_version` to zero, as
+            /// GKI boot images from Android 13 on set all bits of `os_version` to
+            /// zero, as
             /// [documented](https://source.android.com/docs/core/architecture/kernel/gki-android13-5_10-release-builds#boot-image-os-version-spl)
             /// for GKI releases. Device builds store the OS version and the security
             /// patch level in AVB properties instead.
@@ -428,68 +429,16 @@ namespace Kaitai
             {
                 m_parent = p__parent;
                 m_root = p__root;
-                f_major = false;
-                f_minor = false;
-                f_month = false;
-                f_patch = false;
                 f_year = false;
                 _read();
             }
             private void _read()
             {
-                _version = m_io.ReadU4le();
-            }
-            private bool f_major;
-            private int _major;
-            public int Major
-            {
-                get
-                {
-                    if (f_major)
-                        return _major;
-                    f_major = true;
-                    _major = (int) (Version >> 25 & 127);
-                    return _major;
-                }
-            }
-            private bool f_minor;
-            private int _minor;
-            public int Minor
-            {
-                get
-                {
-                    if (f_minor)
-                        return _minor;
-                    f_minor = true;
-                    _minor = (int) (Version >> 18 & 127);
-                    return _minor;
-                }
-            }
-            private bool f_month;
-            private int _month;
-            public int Month
-            {
-                get
-                {
-                    if (f_month)
-                        return _month;
-                    f_month = true;
-                    _month = (int) (Version & 15);
-                    return _month;
-                }
-            }
-            private bool f_patch;
-            private int _patch;
-            public int Patch
-            {
-                get
-                {
-                    if (f_patch)
-                        return _patch;
-                    f_patch = true;
-                    _patch = (int) (Version >> 11 & 127);
-                    return _patch;
-                }
+                _month = m_io.ReadBitsIntLe(4);
+                _yearMinus2000 = m_io.ReadBitsIntLe(7);
+                _patch = m_io.ReadBitsIntLe(7);
+                _minor = m_io.ReadBitsIntLe(7);
+                _major = m_io.ReadBitsIntLe(7);
             }
             private bool f_year;
             private int _year;
@@ -500,14 +449,22 @@ namespace Kaitai
                     if (f_year)
                         return _year;
                     f_year = true;
-                    _year = (int) ((Version >> 4 & 127) + 2000);
+                    _year = (int) (2000 + YearMinus2000);
                     return _year;
                 }
             }
-            private uint _version;
+            private ulong _month;
+            private ulong _yearMinus2000;
+            private ulong _patch;
+            private ulong _minor;
+            private ulong _major;
             private AndroidImg m_root;
             private KaitaiStruct m_parent;
-            public uint Version { get { return _version; } }
+            public ulong Month { get { return _month; } }
+            public ulong YearMinus2000 { get { return _yearMinus2000; } }
+            public ulong Patch { get { return _patch; } }
+            public ulong Minor { get { return _minor; } }
+            public ulong Major { get { return _major; } }
             public AndroidImg M_Root { get { return m_root; } }
             public KaitaiStruct M_Parent { get { return m_parent; } }
         }
