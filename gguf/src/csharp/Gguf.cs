@@ -921,7 +921,7 @@ namespace Kaitai
                         if (f_lenBlock)
                             return _lenBlock;
                         f_lenBlock = true;
-                        _lenBlock = (int) (new List<int> { 4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 0, 0, 0, 54, 66, 0, 0, 0, 17, 36, 18, 18 }[((int) Type)]);
+                        _lenBlock = (int) (new List<int> { 4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18 }[((int) Type)]);
                         return _lenBlock;
                     }
                 }
@@ -994,7 +994,7 @@ namespace Kaitai
                         if (f_numElementsPerBlock)
                             return _numElementsPerBlock;
                         f_numElementsPerBlock = true;
-                        _numElementsPerBlock = (int) (new List<int> { 1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 0, 0, 0, 256, 256, 0, 0, 0, 32, 64, 128, 64 }[((int) Type)]);
+                        _numElementsPerBlock = (int) (new List<int> { 1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64 }[((int) Type)]);
                         return _numElementsPerBlock;
                     }
                 }

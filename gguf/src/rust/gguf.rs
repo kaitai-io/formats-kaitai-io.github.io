@@ -188,27 +188,39 @@ pub enum Gguf_GgmlType {
     Bf16,
 
     /**
+     * Variant of `ggml_type::q4_0` with
+     * [interleaved blocks](https://github.com/ggml-org/llama.cpp/blob/c2a16c0bdbe2e51adf318918bad82f0c3e3d6f3b/examples/quantize/README.md?plain=1#L57)
+     * (the size is the same).
+     * 
      * Removed from ggml in December 2024 in favor of repacking
-     * `ggml_type::q4_0` at load time. ggml rejects it, although files with it
-     * exist, e.g.
+     * `ggml_type::q4_0` at load time. ggml rejects this type, but this Kaitai
+     * Struct implementation accepts it, because files with it exist, e.g.
      * [`Qwen2.5-0.5B-Instruct-Q4_0_4_4.gguf`](https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/blob/41ba88dbac95fed2528c92514c131d73eb5a174b/Qwen2.5-0.5B-Instruct-Q4_0_4_4.gguf).
      * \sa https://github.com/ggml-org/llama.cpp/commit/19d8762ab61df8286367588a80b9c7db4cb568db Source
      */
     Q4044,
 
     /**
+     * Variant of `ggml_type::q4_0` with
+     * [interleaved blocks](https://github.com/ggml-org/llama.cpp/blob/c2a16c0bdbe2e51adf318918bad82f0c3e3d6f3b/examples/quantize/README.md?plain=1#L57)
+     * (the size is the same).
+     * 
      * Removed from ggml in December 2024 in favor of repacking
-     * `ggml_type::q4_0` at load time. ggml rejects it, although files with it
-     * exist, e.g.
+     * `ggml_type::q4_0` at load time. ggml rejects this type, but this Kaitai
+     * Struct implementation accepts it, because files with it exist, e.g.
      * [`Qwen2.5-0.5B-Instruct-Q4_0_4_8.gguf`](https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/blob/41ba88dbac95fed2528c92514c131d73eb5a174b/Qwen2.5-0.5B-Instruct-Q4_0_4_8.gguf).
      * \sa https://github.com/ggml-org/llama.cpp/commit/19d8762ab61df8286367588a80b9c7db4cb568db Source
      */
     Q4048,
 
     /**
+     * Variant of `ggml_type::q4_0` with
+     * [interleaved blocks](https://github.com/ggml-org/llama.cpp/blob/c2a16c0bdbe2e51adf318918bad82f0c3e3d6f3b/examples/quantize/README.md?plain=1#L57)
+     * (the size is the same).
+     * 
      * Removed from ggml in December 2024 in favor of repacking
-     * `ggml_type::q4_0` at load time. ggml rejects it, although files with it
-     * exist, e.g.
+     * `ggml_type::q4_0` at load time. ggml rejects this type, but this Kaitai
+     * Struct implementation accepts it, because files with it exist, e.g.
      * [`Qwen2.5-0.5B-Instruct-Q4_0_8_8.gguf`](https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/blob/41ba88dbac95fed2528c92514c131d73eb5a174b/Qwen2.5-0.5B-Instruct-Q4_0_8_8.gguf).
      * \sa https://github.com/ggml-org/llama.cpp/commit/19d8762ab61df8286367588a80b9c7db4cb568db Source
      */
@@ -1384,7 +1396,7 @@ impl Gguf_GgufBody_GgufTensorInfo {
             return Ok(self.len_block.borrow());
         }
         self.f_len_block.set(true);
-        *self.len_block.borrow_mut() = (vec![4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 0, 0, 0, 54, 66, 0, 0, 0, 17, 36, 18, 18][i64::from(&*self.type()) as usize]) as i32;
+        *self.len_block.borrow_mut() = (vec![4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18][i64::from(&*self.type()) as usize]) as i32;
         Ok(self.len_block.borrow())
     }
     pub fn len_data(
@@ -1462,7 +1474,7 @@ impl Gguf_GgufBody_GgufTensorInfo {
             return Ok(self.num_elements_per_block.borrow());
         }
         self.f_num_elements_per_block.set(true);
-        *self.num_elements_per_block.borrow_mut() = (vec![1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 0, 0, 0, 256, 256, 0, 0, 0, 32, 64, 128, 64][i64::from(&*self.type()) as usize]) as i32;
+        *self.num_elements_per_block.borrow_mut() = (vec![1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64][i64::from(&*self.type()) as usize]) as i32;
         Ok(self.num_elements_per_block.borrow())
     }
 

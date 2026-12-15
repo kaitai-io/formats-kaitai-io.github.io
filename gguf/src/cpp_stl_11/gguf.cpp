@@ -757,7 +757,7 @@ int32_t gguf_t::gguf_body_t::gguf_tensor_info_t::len_block() {
     if (f_len_block)
         return m_len_block;
     f_len_block = true;
-    m_len_block = std::unique_ptr<std::vector<int32_t>>(new std::vector<int32_t>{4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 0, 0, 0, 54, 66, 0, 0, 0, 17, 36, 18, 18})->at(type());
+    m_len_block = std::unique_ptr<std::vector<int32_t>>(new std::vector<int32_t>{4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18})->at(type());
     return m_len_block;
 }
 
@@ -797,7 +797,7 @@ int32_t gguf_t::gguf_body_t::gguf_tensor_info_t::num_elements_per_block() {
     if (f_num_elements_per_block)
         return m_num_elements_per_block;
     f_num_elements_per_block = true;
-    m_num_elements_per_block = std::unique_ptr<std::vector<int32_t>>(new std::vector<int32_t>{1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 0, 0, 0, 256, 256, 0, 0, 0, 32, 64, 128, 64})->at(type());
+    m_num_elements_per_block = std::unique_ptr<std::vector<int32_t>>(new std::vector<int32_t>{1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64})->at(type());
     return m_num_elements_per_block;
 }
 

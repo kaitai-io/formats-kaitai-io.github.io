@@ -615,6 +615,10 @@ tensor (name, dimensions, type and offset), and finally the tensor data.</p>
 <span class="w">              </span><span class="c1"># ggml accepts only types it can still read (`num_elements_per_block`</span>
 <span class="w">              </span><span class="c1"># must not be 0), and only rows consisting of whole blocks:</span>
 <span class="w">              </span><span class="c1"># https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L729-L746 (Git tag &quot;v0.27.0&quot;)</span>
+<span class="w">              </span><span class="c1">#</span>
+<span class="w">              </span><span class="c1"># Unlike ggml, this also accepts three types that ggml no longer</span>
+<span class="w">              </span><span class="c1"># supports, because files with them exist (see `num_elements_per_block`</span>
+<span class="w">              </span><span class="c1"># below).</span>
 <span class="w">              </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
 <span class="w">                </span><span class="no">_.to_i &lt; 43 and</span>
 <span class="w">                </span><span class="no">num_elements_per_block != 0 and</span>
@@ -650,7 +654,12 @@ tensor (name, dimensions, type and offset), and finally the tensor data.</p>
 <span class="w">          </span><span class="c1"># `.type_size` fields of `type_traits[type]` in ggml, see</span>
 <span class="w">          </span><span class="c1"># https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/ggml.c#L643-L957 (Git tag &quot;v0.27.0&quot;)</span>
 <span class="w">          </span><span class="c1">#</span>
-<span class="w">          </span><span class="c1"># For removed types, both fields are 0, as in ggml.</span>
+<span class="w">          </span><span class="c1"># In ggml, both fields are 0 for all removed types. This is also the case</span>
+<span class="w">          </span><span class="c1"># here, except for `ggml_type::q4_0_4_4`, `ggml_type::q4_0_4_8` and</span>
+<span class="w">          </span><span class="c1"># `ggml_type::q4_0_8_8`, because files with them exist. These three types</span>
+<span class="w">          </span><span class="c1"># have the same values as `ggml_type::q4_0`, see the last llama.cpp version</span>
+<span class="w">          </span><span class="c1"># that supported them, released in December 2024:</span>
+<span class="w">          </span><span class="c1"># https://github.com/ggml-org/llama.cpp/blob/c2a16c0bdbe2e51adf318918bad82f0c3e3d6f3b/ggml/src/ggml.c#L791-L817 (Git tag &quot;b4281&quot;)</span>
 <span class="w">          </span><span class="nt">num_elements_per_block</span><span class="p">:</span>
 <span class="w">            </span><span class="nt">-orig-id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">blck_size</span>
 <span class="w">            </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
@@ -658,7 +667,7 @@ tensor (name, dimensions, type and offset), and finally the tensor data.</p>
 <span class="w">                </span><span class="no">1, 1, 32, 32, 0, 0, 32, 32, 32, 32,</span>
 <span class="w">                </span><span class="no">256, 256, 256, 256, 256, 256, 256, 256, 256, 256,</span>
 <span class="w">                </span><span class="no">32, 256, 256, 256, 1, 1, 1, 1, 1, 256,</span>
-<span class="w">                </span><span class="no">1, 0, 0, 0, 256, 256, 0, 0, 0, 32,</span>
+<span class="w">                </span><span class="no">1, 32, 32, 32, 256, 256, 0, 0, 0, 32,</span>
 <span class="w">                </span><span class="no">64, 128, 64</span>
 <span class="w">              </span><span class="no">][type.to_i]</span>
 <span class="w">            </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Number of elements in a block</span>
@@ -669,7 +678,7 @@ tensor (name, dimensions, type and offset), and finally the tensor data.</p>
 <span class="w">                </span><span class="no">4, 2, 18, 20, 0, 0, 22, 24, 34, 36,</span>
 <span class="w">                </span><span class="no">84, 110, 144, 176, 210, 292, 66, 74, 98, 50,</span>
 <span class="w">                </span><span class="no">18, 110, 82, 136, 1, 2, 4, 8, 8, 56,</span>
-<span class="w">                </span><span class="no">2, 0, 0, 0, 54, 66, 0, 0, 0, 17,</span>
+<span class="w">                </span><span class="no">2, 18, 18, 18, 54, 66, 0, 0, 0, 17,</span>
 <span class="w">                </span><span class="no">36, 18, 18</span>
 <span class="w">              </span><span class="no">][type.to_i]</span>
 <span class="w">            </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Size of a block in bytes</span>
@@ -760,25 +769,37 @@ tensor (name, dimensions, type and offset), and finally the tensor data.</p>
 <span class="w">    </span><span class="nt">31</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">q4_0_4_4</span>
 <span class="w">      </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">        </span><span class="no">Variant of `ggml_type::q4_0` with</span>
+<span class="w">        </span><span class="no">[interleaved blocks](https://github.com/ggml-org/llama.cpp/blob/c2a16c0bdbe2e51adf318918bad82f0c3e3d6f3b/examples/quantize/README.md?plain=1#L57)</span>
+<span class="w">        </span><span class="no">(the size is the same).</span>
+
 <span class="w">        </span><span class="no">Removed from ggml in December 2024 in favor of repacking</span>
-<span class="w">        </span><span class="no">`ggml_type::q4_0` at load time. ggml rejects it, although files with it</span>
-<span class="w">        </span><span class="no">exist, e.g.</span>
+<span class="w">        </span><span class="no">`ggml_type::q4_0` at load time. ggml rejects this type, but this Kaitai</span>
+<span class="w">        </span><span class="no">Struct implementation accepts it, because files with it exist, e.g.</span>
 <span class="w">        </span><span class="no">[`Qwen2.5-0.5B-Instruct-Q4_0_4_4.gguf`](https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/blob/41ba88dbac95fed2528c92514c131d73eb5a174b/Qwen2.5-0.5B-Instruct-Q4_0_4_4.gguf).</span>
 <span class="w">      </span><span class="nt">doc-ref</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://github.com/ggml-org/llama.cpp/commit/19d8762ab61df8286367588a80b9c7db4cb568db</span>
 <span class="w">    </span><span class="nt">32</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">q4_0_4_8</span>
 <span class="w">      </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">        </span><span class="no">Variant of `ggml_type::q4_0` with</span>
+<span class="w">        </span><span class="no">[interleaved blocks](https://github.com/ggml-org/llama.cpp/blob/c2a16c0bdbe2e51adf318918bad82f0c3e3d6f3b/examples/quantize/README.md?plain=1#L57)</span>
+<span class="w">        </span><span class="no">(the size is the same).</span>
+
 <span class="w">        </span><span class="no">Removed from ggml in December 2024 in favor of repacking</span>
-<span class="w">        </span><span class="no">`ggml_type::q4_0` at load time. ggml rejects it, although files with it</span>
-<span class="w">        </span><span class="no">exist, e.g.</span>
+<span class="w">        </span><span class="no">`ggml_type::q4_0` at load time. ggml rejects this type, but this Kaitai</span>
+<span class="w">        </span><span class="no">Struct implementation accepts it, because files with it exist, e.g.</span>
 <span class="w">        </span><span class="no">[`Qwen2.5-0.5B-Instruct-Q4_0_4_8.gguf`](https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/blob/41ba88dbac95fed2528c92514c131d73eb5a174b/Qwen2.5-0.5B-Instruct-Q4_0_4_8.gguf).</span>
 <span class="w">      </span><span class="nt">doc-ref</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://github.com/ggml-org/llama.cpp/commit/19d8762ab61df8286367588a80b9c7db4cb568db</span>
 <span class="w">    </span><span class="nt">33</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">q4_0_8_8</span>
 <span class="w">      </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">        </span><span class="no">Variant of `ggml_type::q4_0` with</span>
+<span class="w">        </span><span class="no">[interleaved blocks](https://github.com/ggml-org/llama.cpp/blob/c2a16c0bdbe2e51adf318918bad82f0c3e3d6f3b/examples/quantize/README.md?plain=1#L57)</span>
+<span class="w">        </span><span class="no">(the size is the same).</span>
+
 <span class="w">        </span><span class="no">Removed from ggml in December 2024 in favor of repacking</span>
-<span class="w">        </span><span class="no">`ggml_type::q4_0` at load time. ggml rejects it, although files with it</span>
-<span class="w">        </span><span class="no">exist, e.g.</span>
+<span class="w">        </span><span class="no">`ggml_type::q4_0` at load time. ggml rejects this type, but this Kaitai</span>
+<span class="w">        </span><span class="no">Struct implementation accepts it, because files with it exist, e.g.</span>
 <span class="w">        </span><span class="no">[`Qwen2.5-0.5B-Instruct-Q4_0_8_8.gguf`](https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/blob/41ba88dbac95fed2528c92514c131d73eb5a174b/Qwen2.5-0.5B-Instruct-Q4_0_8_8.gguf).</span>
 <span class="w">      </span><span class="nt">doc-ref</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://github.com/ggml-org/llama.cpp/commit/19d8762ab61df8286367588a80b9c7db4cb568db</span>
 <span class="w">    </span><span class="nt">34</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tq1_0</span>

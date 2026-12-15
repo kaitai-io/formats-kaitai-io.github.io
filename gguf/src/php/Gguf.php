@@ -764,7 +764,7 @@ namespace Gguf\GgufBody {
         public function lenBlock() {
             if ($this->_m_lenBlock !== null)
                 return $this->_m_lenBlock;
-            $this->_m_lenBlock = [4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 0, 0, 0, 54, 66, 0, 0, 0, 17, 36, 18, 18][$this->type()];
+            $this->_m_lenBlock = [4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18][$this->type()];
             return $this->_m_lenBlock;
         }
         protected $_m_lenData;
@@ -807,7 +807,7 @@ namespace Gguf\GgufBody {
         public function numElementsPerBlock() {
             if ($this->_m_numElementsPerBlock !== null)
                 return $this->_m_numElementsPerBlock;
-            $this->_m_numElementsPerBlock = [1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 0, 0, 0, 256, 256, 0, 0, 0, 32, 64, 128, 64][$this->type()];
+            $this->_m_numElementsPerBlock = [1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64][$this->type()];
             return $this->_m_numElementsPerBlock;
         }
         protected $_m_padding;
@@ -1141,25 +1141,37 @@ namespace Gguf {
         const BF16 = 30;
 
         /**
+         * Variant of `ggml_type::q4_0` with
+         * [interleaved blocks](https://github.com/ggml-org/llama.cpp/blob/c2a16c0bdbe2e51adf318918bad82f0c3e3d6f3b/examples/quantize/README.md?plain=1#L57)
+         * (the size is the same).
+         * 
          * Removed from ggml in December 2024 in favor of repacking
-         * `ggml_type::q4_0` at load time. ggml rejects it, although files with it
-         * exist, e.g.
+         * `ggml_type::q4_0` at load time. ggml rejects this type, but this Kaitai
+         * Struct implementation accepts it, because files with it exist, e.g.
          * [`Qwen2.5-0.5B-Instruct-Q4_0_4_4.gguf`](https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/blob/41ba88dbac95fed2528c92514c131d73eb5a174b/Qwen2.5-0.5B-Instruct-Q4_0_4_4.gguf).
          */
         const Q4_0_4_4 = 31;
 
         /**
+         * Variant of `ggml_type::q4_0` with
+         * [interleaved blocks](https://github.com/ggml-org/llama.cpp/blob/c2a16c0bdbe2e51adf318918bad82f0c3e3d6f3b/examples/quantize/README.md?plain=1#L57)
+         * (the size is the same).
+         * 
          * Removed from ggml in December 2024 in favor of repacking
-         * `ggml_type::q4_0` at load time. ggml rejects it, although files with it
-         * exist, e.g.
+         * `ggml_type::q4_0` at load time. ggml rejects this type, but this Kaitai
+         * Struct implementation accepts it, because files with it exist, e.g.
          * [`Qwen2.5-0.5B-Instruct-Q4_0_4_8.gguf`](https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/blob/41ba88dbac95fed2528c92514c131d73eb5a174b/Qwen2.5-0.5B-Instruct-Q4_0_4_8.gguf).
          */
         const Q4_0_4_8 = 32;
 
         /**
+         * Variant of `ggml_type::q4_0` with
+         * [interleaved blocks](https://github.com/ggml-org/llama.cpp/blob/c2a16c0bdbe2e51adf318918bad82f0c3e3d6f3b/examples/quantize/README.md?plain=1#L57)
+         * (the size is the same).
+         * 
          * Removed from ggml in December 2024 in favor of repacking
-         * `ggml_type::q4_0` at load time. ggml rejects it, although files with it
-         * exist, e.g.
+         * `ggml_type::q4_0` at load time. ggml rejects this type, but this Kaitai
+         * Struct implementation accepts it, because files with it exist, e.g.
          * [`Qwen2.5-0.5B-Instruct-Q4_0_8_8.gguf`](https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/blob/41ba88dbac95fed2528c92514c131d73eb5a174b/Qwen2.5-0.5B-Instruct-Q4_0_8_8.gguf).
          */
         const Q4_0_8_8 = 33;

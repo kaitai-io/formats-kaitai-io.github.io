@@ -1578,7 +1578,7 @@ func (this *Gguf_GgufBody_GgufTensorInfo) LenBlock() (v int, err error) {
 		return this.lenBlock, nil
 	}
 	this._f_lenBlock = true
-	this.lenBlock = int([]int{4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 0, 0, 0, 54, 66, 0, 0, 0, 17, 36, 18, 18}[this.Type])
+	this.lenBlock = int([]int{4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18}[this.Type])
 	return this.lenBlock, nil
 }
 func (this *Gguf_GgufBody_GgufTensorInfo) LenData() (v uint64, err error) {
@@ -1698,7 +1698,7 @@ func (this *Gguf_GgufBody_GgufTensorInfo) NumElementsPerBlock() (v int, err erro
 		return this.numElementsPerBlock, nil
 	}
 	this._f_numElementsPerBlock = true
-	this.numElementsPerBlock = int([]int{1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 0, 0, 0, 256, 256, 0, 0, 0, 32, 64, 128, 64}[this.Type])
+	this.numElementsPerBlock = int([]int{1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64}[this.Type])
 	return this.numElementsPerBlock, nil
 }
 

@@ -1029,7 +1029,7 @@ sub expected_next_offset {
 sub len_block {
     my ($self) = @_;
     return $self->{len_block} if ($self->{len_block});
-    $self->{len_block} = @{[4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 0, 0, 0, 54, 66, 0, 0, 0, 17, 36, 18, 18]}[$self->type()];
+    $self->{len_block} = @{[4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18]}[$self->type()];
     return $self->{len_block};
 }
 
@@ -1064,7 +1064,7 @@ sub num_elements {
 sub num_elements_per_block {
     my ($self) = @_;
     return $self->{num_elements_per_block} if ($self->{num_elements_per_block});
-    $self->{num_elements_per_block} = @{[1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 0, 0, 0, 256, 256, 0, 0, 0, 32, 64, 128, 64]}[$self->type()];
+    $self->{num_elements_per_block} = @{[1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64]}[$self->type()];
     return $self->{num_elements_per_block};
 }
 
