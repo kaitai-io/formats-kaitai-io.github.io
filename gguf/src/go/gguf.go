@@ -17,7 +17,7 @@ import (
  * A GGUF file consists of a header with metadata as key-value pairs (model
  * architecture, hyperparameters, tokenizer, etc.), a description of each
  * tensor (name, dimensions, type and offset), and finally the tensor data.
- * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md">Git tag "v0.27.0"</a>
+ * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md">Git tag "v1.3.0"</a>
  */
 
 type Gguf_GgmlType int
@@ -65,8 +65,11 @@ const (
 	Gguf_GgmlType__Nvfp4 Gguf_GgmlType = 40
 	Gguf_GgmlType__Q10 Gguf_GgmlType = 41
 	Gguf_GgmlType__Q20 Gguf_GgmlType = 42
+	Gguf_GgmlType__F8E4m3 Gguf_GgmlType = 43
+	Gguf_GgmlType__Pq20 Gguf_GgmlType = 142
+	Gguf_GgmlType__Ptq10 Gguf_GgmlType = 143
 )
-var values_Gguf_GgmlType = map[Gguf_GgmlType]struct{}{0: {}, 1: {}, 2: {}, 3: {}, 4: {}, 5: {}, 6: {}, 7: {}, 8: {}, 9: {}, 10: {}, 11: {}, 12: {}, 13: {}, 14: {}, 15: {}, 16: {}, 17: {}, 18: {}, 19: {}, 20: {}, 21: {}, 22: {}, 23: {}, 24: {}, 25: {}, 26: {}, 27: {}, 28: {}, 29: {}, 30: {}, 31: {}, 32: {}, 33: {}, 34: {}, 35: {}, 36: {}, 37: {}, 38: {}, 39: {}, 40: {}, 41: {}, 42: {}}
+var values_Gguf_GgmlType = map[Gguf_GgmlType]struct{}{0: {}, 1: {}, 2: {}, 3: {}, 4: {}, 5: {}, 6: {}, 7: {}, 8: {}, 9: {}, 10: {}, 11: {}, 12: {}, 13: {}, 14: {}, 15: {}, 16: {}, 17: {}, 18: {}, 19: {}, 20: {}, 21: {}, 22: {}, 23: {}, 24: {}, 25: {}, 26: {}, 27: {}, 28: {}, 29: {}, 30: {}, 31: {}, 32: {}, 33: {}, 34: {}, 35: {}, 36: {}, 37: {}, 38: {}, 39: {}, 40: {}, 41: {}, 42: {}, 43: {}, 142: {}, 143: {}}
 func (v Gguf_GgmlType) isDefined() bool {
 	_, ok := values_Gguf_GgmlType[v]
 	return ok
@@ -497,7 +500,7 @@ func (this *Gguf_GgufBody) _read_be() (err error) {
 /**
  * Global alignment - from the `general.alignment` key, or 32 if there's no
  * such key.
- * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L622-L630">Git tag "v0.27.0"</a>
+ * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L608-L616">Git tag "v1.3.0"</a>
  */
 func (this *Gguf_GgufBody) Alignment() (v uint32, err error) {
 	if (this._f_alignment) {
@@ -551,28 +554,28 @@ func (this *Gguf_GgufBody) OfsTensorData() (v uint64, err error) {
  */
 
 /**
- * Key-value pairs. ggml (v0.27.0)
- * [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L575-L578)
+ * Key-value pairs. ggml (v1.3.0)
+ * [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L561-L564)
  * duplicate keys, but this Kaitai Struct implementation can't detect
  * them. If there are multiple `general.alignment` keys, the last one is
  * used for the `alignment` value instance.
  */
 
 /**
- * Tensor metadata. ggml (v0.27.0)
- * [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L664-L669)
+ * Tensor metadata. ggml (v1.3.0)
+ * [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L655-L660)
  * duplicate tensor names, but this Kaitai Struct implementation can't
  * detect them.
  */
 
 /**
- * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L780-L785">Git tag "v0.27.0"</a>
+ * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L776-L781">Git tag "v1.3.0"</a>
  */
 
 /**
- * Nested arrays are supported. Although ggml (v0.27.0) doesn't support them,
+ * Nested arrays are supported. Although ggml (v1.3.0) doesn't support them,
  * they are explicitly allowed by `gguf.md` - see
- * <https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L221>.
+ * <https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L227>.
  */
 type Gguf_GgufBody_GgufArray struct {
 	Type Gguf_GgufType
@@ -722,7 +725,7 @@ func (this *Gguf_GgufBody_GgufBool) _read_be() (err error) {
 }
 
 /**
- * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L321">Git tag "v0.27.0"</a>
+ * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L321">Git tag "v1.3.0"</a>
  */
 func (this *Gguf_GgufBody_GgufBool) Value() (v bool, err error) {
 	if (this._f_value) {
@@ -1040,7 +1043,7 @@ func (this *Gguf_GgufBody_GgufInt8) _read_be() (err error) {
 }
 
 /**
- * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L262-L275">Git tag "v0.27.0"</a>
+ * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L268-L281">Git tag "v1.3.0"</a>
  */
 type Gguf_GgufBody_GgufKv struct {
 	Key *Gguf_GgufBody_GgufStr
@@ -1181,7 +1184,7 @@ func (this *Gguf_GgufBody_GgufKv) Alignment() (v uint32, err error) {
 }
 
 /**
- * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L232-L237">Git tag "v0.27.0"</a>
+ * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L238-L243">Git tag "v1.3.0"</a>
  */
 type Gguf_GgufBody_GgufStr struct {
 	LenValue uint64
@@ -1249,7 +1252,7 @@ func (this *Gguf_GgufBody_GgufStr) _read_be() (err error) {
 }
 
 /**
- * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L305-L325">Git tag "v0.27.0"</a>
+ * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L311-L331">Git tag "v1.3.0"</a>
  */
 type Gguf_GgufBody_GgufTensorInfo struct {
 	Name *Gguf_GgufBody_GgufStr
@@ -1372,7 +1375,7 @@ func (this *Gguf_GgufBody_GgufTensorInfo) _read_le() (err error) {
 			}
 			tmp92 += tmp95
 		}
-		if !( ((_it < 43) && (tmp91 != 0) && (tmp92 == 0)) ) {
+		if !( ((tmp91 != 0) && (tmp92 == 0)) ) {
 			return kaitai.NewValidationExprError(this.Type, this._io, "/types/gguf_body/types/gguf_tensor_info/seq/3")
 		}
 	}
@@ -1448,7 +1451,7 @@ func (this *Gguf_GgufBody_GgufTensorInfo) _read_be() (err error) {
 			}
 			tmp102 += tmp105
 		}
-		if !( ((_it < 43) && (tmp101 != 0) && (tmp102 == 0)) ) {
+		if !( ((tmp101 != 0) && (tmp102 == 0)) ) {
 			return kaitai.NewValidationExprError(this.Type, this._io, "/types/gguf_body/types/gguf_tensor_info/seq/3")
 		}
 	}
@@ -1578,7 +1581,19 @@ func (this *Gguf_GgufBody_GgufTensorInfo) LenBlock() (v int, err error) {
 		return this.lenBlock, nil
 	}
 	this._f_lenBlock = true
-	this.lenBlock = int([]int{4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18}[this.Type])
+	var tmp118 int8;
+	if (this.Type == Gguf_GgmlType__Pq20) {
+		tmp118 = 34
+	} else {
+		var tmp119 int8;
+		if (this.Type == Gguf_GgmlType__Ptq10) {
+			tmp119 = 28
+		} else {
+			tmp119 = []int{4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18, 1}[this.Type]
+		}
+		tmp118 = tmp119
+	}
+	this.lenBlock = int(tmp118)
 	return this.lenBlock, nil
 }
 func (this *Gguf_GgufBody_GgufTensorInfo) LenData() (v uint64, err error) {
@@ -1586,15 +1601,15 @@ func (this *Gguf_GgufBody_GgufTensorInfo) LenData() (v uint64, err error) {
 		return this.lenData, nil
 	}
 	this._f_lenData = true
-	tmp118, err := this.LenBlock()
+	tmp120, err := this.LenBlock()
 	if err != nil {
 		return 0, err
 	}
-	tmp119, err := this.NumBlocks()
+	tmp121, err := this.NumBlocks()
 	if err != nil {
 		return 0, err
 	}
-	this.lenData = uint64(uint64(tmp118 * tmp119))
+	this.lenData = uint64(uint64(tmp120 * tmp121))
 	return this.lenData, nil
 }
 
@@ -1606,39 +1621,39 @@ func (this *Gguf_GgufBody_GgufTensorInfo) LenPadding() (v int, err error) {
 		return this.lenPadding, nil
 	}
 	this._f_lenPadding = true
-	tmp121, err := this._parent.Alignment()
+	tmp123, err := this._parent.Alignment()
 	if err != nil {
 		return 0, err
 	}
-	tmp123, err := this.LenData()
+	tmp125, err := this.LenData()
 	if err != nil {
 		return 0, err
-	}
-	tmp124, err := this._parent.Alignment()
-	if err != nil {
-		return 0, err
-	}
-	tmp122 := tmp123 % tmp124
-	if tmp122 < 0 {
-		tmp125, err := this._parent.Alignment()
-		if err != nil {
-			return 0, err
-		}
-		tmp122 += tmp125
 	}
 	tmp126, err := this._parent.Alignment()
 	if err != nil {
 		return 0, err
 	}
-	tmp120 := (tmp121 - tmp122) % tmp126
-	if tmp120 < 0 {
+	tmp124 := tmp125 % tmp126
+	if tmp124 < 0 {
 		tmp127, err := this._parent.Alignment()
 		if err != nil {
 			return 0, err
 		}
-		tmp120 += tmp127
+		tmp124 += tmp127
 	}
-	this.lenPadding = int(tmp120)
+	tmp128, err := this._parent.Alignment()
+	if err != nil {
+		return 0, err
+	}
+	tmp122 := (tmp123 - tmp124) % tmp128
+	if tmp122 < 0 {
+		tmp129, err := this._parent.Alignment()
+		if err != nil {
+			return 0, err
+		}
+		tmp122 += tmp129
+	}
+	this.lenPadding = int(tmp122)
 	return this.lenPadding, nil
 }
 func (this *Gguf_GgufBody_GgufTensorInfo) NumBlocks() (v int64, err error) {
@@ -1646,15 +1661,15 @@ func (this *Gguf_GgufBody_GgufTensorInfo) NumBlocks() (v int64, err error) {
 		return this.numBlocks, nil
 	}
 	this._f_numBlocks = true
-	tmp128, err := this.NumElements()
+	tmp130, err := this.NumElements()
 	if err != nil {
 		return 0, err
 	}
-	tmp129, err := this.NumElementsPerBlock()
+	tmp131, err := this.NumElementsPerBlock()
 	if err != nil {
 		return 0, err
 	}
-	this.numBlocks = int64(int64(tmp128 / tmp129))
+	this.numBlocks = int64(int64(tmp130 / tmp131))
 	return this.numBlocks, nil
 }
 func (this *Gguf_GgufBody_GgufTensorInfo) NumElements() (v int64, err error) {
@@ -1662,31 +1677,31 @@ func (this *Gguf_GgufBody_GgufTensorInfo) NumElements() (v int64, err error) {
 		return this.numElements, nil
 	}
 	this._f_numElements = true
-	var tmp130 int64;
-	if (this.NumDims > 0) {
-		tmp130 = this.Dims[0]
-	} else {
-		tmp130 = 1
-	}
-	var tmp131 int64;
-	if (this.NumDims > 1) {
-		tmp131 = this.Dims[1]
-	} else {
-		tmp131 = 1
-	}
 	var tmp132 int64;
-	if (this.NumDims > 2) {
-		tmp132 = this.Dims[2]
+	if (this.NumDims > 0) {
+		tmp132 = this.Dims[0]
 	} else {
 		tmp132 = 1
 	}
 	var tmp133 int64;
-	if (this.NumDims > 3) {
-		tmp133 = this.Dims[3]
+	if (this.NumDims > 1) {
+		tmp133 = this.Dims[1]
 	} else {
 		tmp133 = 1
 	}
-	this.numElements = int64(int64(((tmp130 * tmp131) * tmp132) * tmp133))
+	var tmp134 int64;
+	if (this.NumDims > 2) {
+		tmp134 = this.Dims[2]
+	} else {
+		tmp134 = 1
+	}
+	var tmp135 int64;
+	if (this.NumDims > 3) {
+		tmp135 = this.Dims[3]
+	} else {
+		tmp135 = 1
+	}
+	this.numElements = int64(int64(((tmp132 * tmp133) * tmp134) * tmp135))
 	return this.numElements, nil
 }
 
@@ -1698,14 +1713,26 @@ func (this *Gguf_GgufBody_GgufTensorInfo) NumElementsPerBlock() (v int, err erro
 		return this.numElementsPerBlock, nil
 	}
 	this._f_numElementsPerBlock = true
-	this.numElementsPerBlock = int([]int{1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64}[this.Type])
+	var tmp136 uint8;
+	if ( ((this.Type == Gguf_GgmlType__Pq20) || (this.Type == Gguf_GgmlType__Ptq10)) ) {
+		tmp136 = 128
+	} else {
+		var tmp137 int8;
+		if (this.Type >= 44) {
+			tmp137 = 0
+		} else {
+			tmp137 = []int{1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64, 1}[this.Type]
+		}
+		tmp136 = tmp137
+	}
+	this.numElementsPerBlock = int(tmp136)
 	return this.numElementsPerBlock, nil
 }
 
 /**
  * Padding after the data. ggml requires it even after the last tensor
  * when reading the tensor data.
- * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L884-L893">Git tag "v0.27.0"</a>
+ * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L880-L889">Git tag "v1.3.0"</a>
  */
 func (this *Gguf_GgufBody_GgufTensorInfo) Padding() (v []byte, err error) {
 	if (this._f_padding) {
@@ -1716,41 +1743,41 @@ func (this *Gguf_GgufBody_GgufTensorInfo) Padding() (v []byte, err error) {
 	if err != nil {
 		return nil, err
 	}
-	tmp134, err := this._parent.OfsTensorData()
+	tmp138, err := this._parent.OfsTensorData()
 	if err != nil {
 		return nil, err
 	}
-	tmp135, err := this.LenData()
+	tmp139, err := this.LenData()
 	if err != nil {
 		return nil, err
 	}
-	_, err = this._io.Seek(int64((tmp134 + this.Offset) + tmp135), io.SeekStart)
+	_, err = this._io.Seek(int64((tmp138 + this.Offset) + tmp139), io.SeekStart)
 	if err != nil {
 		return nil, err
 	}
 	switch this._is_le {
 	case 0:
-		tmp136, err := this.LenPadding()
+		tmp140, err := this.LenPadding()
 		if err != nil {
 			return nil, err
 		}
-		tmp137, err := this._io.ReadBytes(int(tmp136))
+		tmp141, err := this._io.ReadBytes(int(tmp140))
 		if err != nil {
 			return nil, err
 		}
-		tmp137 = tmp137
-		this.padding = tmp137
+		tmp141 = tmp141
+		this.padding = tmp141
 	case 1:
-		tmp138, err := this.LenPadding()
+		tmp142, err := this.LenPadding()
 		if err != nil {
 			return nil, err
 		}
-		tmp139, err := this._io.ReadBytes(int(tmp138))
+		tmp143, err := this._io.ReadBytes(int(tmp142))
 		if err != nil {
 			return nil, err
 		}
-		tmp139 = tmp139
-		this.padding = tmp139
+		tmp143 = tmp143
+		this.padding = tmp143
 	default:
 		err = kaitai.UndecidedEndiannessError{}
 	}
@@ -1799,20 +1826,20 @@ func (this *Gguf_GgufBody_GgufUint16) Read(io *kaitai.Stream, parent *Gguf_GgufB
 }
 
 func (this *Gguf_GgufBody_GgufUint16) _read_le() (err error) {
-	tmp140, err := this._io.ReadU2le()
+	tmp144, err := this._io.ReadU2le()
 	if err != nil {
 		return err
 	}
-	this.Value = uint16(tmp140)
+	this.Value = uint16(tmp144)
 	return err
 }
 
 func (this *Gguf_GgufBody_GgufUint16) _read_be() (err error) {
-	tmp141, err := this._io.ReadU2be()
+	tmp145, err := this._io.ReadU2be()
 	if err != nil {
 		return err
 	}
-	this.Value = uint16(tmp141)
+	this.Value = uint16(tmp145)
 	return err
 }
 type Gguf_GgufBody_GgufUint32 struct {
@@ -1850,20 +1877,20 @@ func (this *Gguf_GgufBody_GgufUint32) Read(io *kaitai.Stream, parent *Gguf_GgufB
 }
 
 func (this *Gguf_GgufBody_GgufUint32) _read_le() (err error) {
-	tmp142, err := this._io.ReadU4le()
+	tmp146, err := this._io.ReadU4le()
 	if err != nil {
 		return err
 	}
-	this.Value = uint32(tmp142)
+	this.Value = uint32(tmp146)
 	return err
 }
 
 func (this *Gguf_GgufBody_GgufUint32) _read_be() (err error) {
-	tmp143, err := this._io.ReadU4be()
+	tmp147, err := this._io.ReadU4be()
 	if err != nil {
 		return err
 	}
-	this.Value = uint32(tmp143)
+	this.Value = uint32(tmp147)
 	return err
 }
 type Gguf_GgufBody_GgufUint64 struct {
@@ -1901,20 +1928,20 @@ func (this *Gguf_GgufBody_GgufUint64) Read(io *kaitai.Stream, parent *Gguf_GgufB
 }
 
 func (this *Gguf_GgufBody_GgufUint64) _read_le() (err error) {
-	tmp144, err := this._io.ReadU8le()
+	tmp148, err := this._io.ReadU8le()
 	if err != nil {
 		return err
 	}
-	this.Value = uint64(tmp144)
+	this.Value = uint64(tmp148)
 	return err
 }
 
 func (this *Gguf_GgufBody_GgufUint64) _read_be() (err error) {
-	tmp145, err := this._io.ReadU8be()
+	tmp149, err := this._io.ReadU8be()
 	if err != nil {
 		return err
 	}
-	this.Value = uint64(tmp145)
+	this.Value = uint64(tmp149)
 	return err
 }
 type Gguf_GgufBody_GgufUint8 struct {
@@ -1952,25 +1979,25 @@ func (this *Gguf_GgufBody_GgufUint8) Read(io *kaitai.Stream, parent *Gguf_GgufBo
 }
 
 func (this *Gguf_GgufBody_GgufUint8) _read_le() (err error) {
-	tmp146, err := this._io.ReadU1()
+	tmp150, err := this._io.ReadU1()
 	if err != nil {
 		return err
 	}
-	this.Value = tmp146
+	this.Value = tmp150
 	return err
 }
 
 func (this *Gguf_GgufBody_GgufUint8) _read_be() (err error) {
-	tmp147, err := this._io.ReadU1()
+	tmp151, err := this._io.ReadU1()
 	if err != nil {
 		return err
 	}
-	this.Value = tmp147
+	this.Value = tmp151
 	return err
 }
 
 /**
- * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L239-L260">Git tag "v0.27.0"</a>
+ * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L245-L266">Git tag "v1.3.0"</a>
  */
 type Gguf_GgufBody_GgufValue struct {
 	Value kaitai.Struct
@@ -2011,96 +2038,96 @@ func (this *Gguf_GgufBody_GgufValue) Read(io *kaitai.Stream, parent kaitai.Struc
 func (this *Gguf_GgufBody_GgufValue) _read_le() (err error) {
 	switch (this.Type) {
 	case Gguf_GgufType__Array:
-		tmp148 := NewGguf_GgufBody_GgufArray()
-		err = tmp148.Read(this._io, this, this._root)
-		if err != nil {
-			return err
-		}
-		this.Value = tmp148
-	case Gguf_GgufType__Bool:
-		tmp149 := NewGguf_GgufBody_GgufBool()
-		err = tmp149.Read(this._io, this, this._root)
-		if err != nil {
-			return err
-		}
-		this.Value = tmp149
-	case Gguf_GgufType__Float32:
-		tmp150 := NewGguf_GgufBody_GgufFloat32()
-		err = tmp150.Read(this._io, this, this._root)
-		if err != nil {
-			return err
-		}
-		this.Value = tmp150
-	case Gguf_GgufType__Float64:
-		tmp151 := NewGguf_GgufBody_GgufFloat64()
-		err = tmp151.Read(this._io, this, this._root)
-		if err != nil {
-			return err
-		}
-		this.Value = tmp151
-	case Gguf_GgufType__Int16:
-		tmp152 := NewGguf_GgufBody_GgufInt16()
+		tmp152 := NewGguf_GgufBody_GgufArray()
 		err = tmp152.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp152
-	case Gguf_GgufType__Int32:
-		tmp153 := NewGguf_GgufBody_GgufInt32()
+	case Gguf_GgufType__Bool:
+		tmp153 := NewGguf_GgufBody_GgufBool()
 		err = tmp153.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp153
-	case Gguf_GgufType__Int64:
-		tmp154 := NewGguf_GgufBody_GgufInt64()
+	case Gguf_GgufType__Float32:
+		tmp154 := NewGguf_GgufBody_GgufFloat32()
 		err = tmp154.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp154
-	case Gguf_GgufType__Int8:
-		tmp155 := NewGguf_GgufBody_GgufInt8()
+	case Gguf_GgufType__Float64:
+		tmp155 := NewGguf_GgufBody_GgufFloat64()
 		err = tmp155.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp155
-	case Gguf_GgufType__String:
-		tmp156 := NewGguf_GgufBody_GgufStr()
+	case Gguf_GgufType__Int16:
+		tmp156 := NewGguf_GgufBody_GgufInt16()
 		err = tmp156.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp156
-	case Gguf_GgufType__Uint16:
-		tmp157 := NewGguf_GgufBody_GgufUint16()
+	case Gguf_GgufType__Int32:
+		tmp157 := NewGguf_GgufBody_GgufInt32()
 		err = tmp157.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp157
-	case Gguf_GgufType__Uint32:
-		tmp158 := NewGguf_GgufBody_GgufUint32()
+	case Gguf_GgufType__Int64:
+		tmp158 := NewGguf_GgufBody_GgufInt64()
 		err = tmp158.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp158
-	case Gguf_GgufType__Uint64:
-		tmp159 := NewGguf_GgufBody_GgufUint64()
+	case Gguf_GgufType__Int8:
+		tmp159 := NewGguf_GgufBody_GgufInt8()
 		err = tmp159.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp159
-	case Gguf_GgufType__Uint8:
-		tmp160 := NewGguf_GgufBody_GgufUint8()
+	case Gguf_GgufType__String:
+		tmp160 := NewGguf_GgufBody_GgufStr()
 		err = tmp160.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp160
+	case Gguf_GgufType__Uint16:
+		tmp161 := NewGguf_GgufBody_GgufUint16()
+		err = tmp161.Read(this._io, this, this._root)
+		if err != nil {
+			return err
+		}
+		this.Value = tmp161
+	case Gguf_GgufType__Uint32:
+		tmp162 := NewGguf_GgufBody_GgufUint32()
+		err = tmp162.Read(this._io, this, this._root)
+		if err != nil {
+			return err
+		}
+		this.Value = tmp162
+	case Gguf_GgufType__Uint64:
+		tmp163 := NewGguf_GgufBody_GgufUint64()
+		err = tmp163.Read(this._io, this, this._root)
+		if err != nil {
+			return err
+		}
+		this.Value = tmp163
+	case Gguf_GgufType__Uint8:
+		tmp164 := NewGguf_GgufBody_GgufUint8()
+		err = tmp164.Read(this._io, this, this._root)
+		if err != nil {
+			return err
+		}
+		this.Value = tmp164
 	}
 	return err
 }
@@ -2108,96 +2135,96 @@ func (this *Gguf_GgufBody_GgufValue) _read_le() (err error) {
 func (this *Gguf_GgufBody_GgufValue) _read_be() (err error) {
 	switch (this.Type) {
 	case Gguf_GgufType__Array:
-		tmp161 := NewGguf_GgufBody_GgufArray()
-		err = tmp161.Read(this._io, this, this._root)
-		if err != nil {
-			return err
-		}
-		this.Value = tmp161
-	case Gguf_GgufType__Bool:
-		tmp162 := NewGguf_GgufBody_GgufBool()
-		err = tmp162.Read(this._io, this, this._root)
-		if err != nil {
-			return err
-		}
-		this.Value = tmp162
-	case Gguf_GgufType__Float32:
-		tmp163 := NewGguf_GgufBody_GgufFloat32()
-		err = tmp163.Read(this._io, this, this._root)
-		if err != nil {
-			return err
-		}
-		this.Value = tmp163
-	case Gguf_GgufType__Float64:
-		tmp164 := NewGguf_GgufBody_GgufFloat64()
-		err = tmp164.Read(this._io, this, this._root)
-		if err != nil {
-			return err
-		}
-		this.Value = tmp164
-	case Gguf_GgufType__Int16:
-		tmp165 := NewGguf_GgufBody_GgufInt16()
+		tmp165 := NewGguf_GgufBody_GgufArray()
 		err = tmp165.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp165
-	case Gguf_GgufType__Int32:
-		tmp166 := NewGguf_GgufBody_GgufInt32()
+	case Gguf_GgufType__Bool:
+		tmp166 := NewGguf_GgufBody_GgufBool()
 		err = tmp166.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp166
-	case Gguf_GgufType__Int64:
-		tmp167 := NewGguf_GgufBody_GgufInt64()
+	case Gguf_GgufType__Float32:
+		tmp167 := NewGguf_GgufBody_GgufFloat32()
 		err = tmp167.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp167
-	case Gguf_GgufType__Int8:
-		tmp168 := NewGguf_GgufBody_GgufInt8()
+	case Gguf_GgufType__Float64:
+		tmp168 := NewGguf_GgufBody_GgufFloat64()
 		err = tmp168.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp168
-	case Gguf_GgufType__String:
-		tmp169 := NewGguf_GgufBody_GgufStr()
+	case Gguf_GgufType__Int16:
+		tmp169 := NewGguf_GgufBody_GgufInt16()
 		err = tmp169.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp169
-	case Gguf_GgufType__Uint16:
-		tmp170 := NewGguf_GgufBody_GgufUint16()
+	case Gguf_GgufType__Int32:
+		tmp170 := NewGguf_GgufBody_GgufInt32()
 		err = tmp170.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp170
-	case Gguf_GgufType__Uint32:
-		tmp171 := NewGguf_GgufBody_GgufUint32()
+	case Gguf_GgufType__Int64:
+		tmp171 := NewGguf_GgufBody_GgufInt64()
 		err = tmp171.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp171
-	case Gguf_GgufType__Uint64:
-		tmp172 := NewGguf_GgufBody_GgufUint64()
+	case Gguf_GgufType__Int8:
+		tmp172 := NewGguf_GgufBody_GgufInt8()
 		err = tmp172.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp172
-	case Gguf_GgufType__Uint8:
-		tmp173 := NewGguf_GgufBody_GgufUint8()
+	case Gguf_GgufType__String:
+		tmp173 := NewGguf_GgufBody_GgufStr()
 		err = tmp173.Read(this._io, this, this._root)
 		if err != nil {
 			return err
 		}
 		this.Value = tmp173
+	case Gguf_GgufType__Uint16:
+		tmp174 := NewGguf_GgufBody_GgufUint16()
+		err = tmp174.Read(this._io, this, this._root)
+		if err != nil {
+			return err
+		}
+		this.Value = tmp174
+	case Gguf_GgufType__Uint32:
+		tmp175 := NewGguf_GgufBody_GgufUint32()
+		err = tmp175.Read(this._io, this, this._root)
+		if err != nil {
+			return err
+		}
+		this.Value = tmp175
+	case Gguf_GgufType__Uint64:
+		tmp176 := NewGguf_GgufBody_GgufUint64()
+		err = tmp176.Read(this._io, this, this._root)
+		if err != nil {
+			return err
+		}
+		this.Value = tmp176
+	case Gguf_GgufType__Uint8:
+		tmp177 := NewGguf_GgufBody_GgufUint8()
+		err = tmp177.Read(this._io, this, this._root)
+		if err != nil {
+			return err
+		}
+		this.Value = tmp177
 	}
 	return err
 }

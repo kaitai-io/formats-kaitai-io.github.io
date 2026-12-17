@@ -17,7 +17,7 @@ namespace Kaitai
     /// tensor (name, dimensions, type and offset), and finally the tensor data.
     /// </summary>
     /// <remarks>
-    /// Reference: <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md">Git tag "v0.27.0"</a>
+    /// Reference: <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md">Git tag "v1.3.0"</a>
     /// </remarks>
     public partial class Gguf : KaitaiStruct
     {
@@ -72,6 +72,9 @@ namespace Kaitai
             Nvfp4 = 40,
             Q10 = 41,
             Q20 = 42,
+            F8E4m3 = 43,
+            Pq20 = 142,
+            Ptq10 = 143,
         }
 
         public enum GgufType
@@ -208,9 +211,9 @@ namespace Kaitai
             }
 
             /// <summary>
-            /// Nested arrays are supported. Although ggml (v0.27.0) doesn't support them,
+            /// Nested arrays are supported. Although ggml (v1.3.0) doesn't support them,
             /// they are explicitly allowed by `gguf.md` - see
-            /// &lt;https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L221&gt;.
+            /// &lt;https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L227&gt;.
             /// </summary>
             public partial class GgufArray : KaitaiStruct
             {
@@ -324,7 +327,7 @@ namespace Kaitai
                 private bool _value;
 
                 /// <remarks>
-                /// Reference: <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L321">Git tag "v0.27.0"</a>
+                /// Reference: <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L321">Git tag "v1.3.0"</a>
                 /// </remarks>
                 public bool Value
                 {
@@ -592,7 +595,7 @@ namespace Kaitai
             }
 
             /// <remarks>
-            /// Reference: <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L262-L275">Git tag "v0.27.0"</a>
+            /// Reference: <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L268-L281">Git tag "v1.3.0"</a>
             /// </remarks>
             public partial class GgufKv : KaitaiStruct
             {
@@ -693,7 +696,7 @@ namespace Kaitai
             }
 
             /// <remarks>
-            /// Reference: <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L232-L237">Git tag "v0.27.0"</a>
+            /// Reference: <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L238-L243">Git tag "v1.3.0"</a>
             /// </remarks>
             public partial class GgufStr : KaitaiStruct
             {
@@ -742,7 +745,7 @@ namespace Kaitai
             }
 
             /// <remarks>
-            /// Reference: <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L305-L325">Git tag "v0.27.0"</a>
+            /// Reference: <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L311-L331">Git tag "v1.3.0"</a>
             /// </remarks>
             public partial class GgufTensorInfo : KaitaiStruct
             {
@@ -803,7 +806,7 @@ namespace Kaitai
                     _type = ((Gguf.GgmlType) m_io.ReadU4le());
                     {
                         GgmlType M_ = _type;
-                        if (!( ((((int) M_) < 43) && (NumElementsPerBlock != 0) && (KaitaiStream.Mod((NumDims > 0 ? Dims[0] : 1), NumElementsPerBlock) == 0)) ))
+                        if (!( ((NumElementsPerBlock != 0) && (KaitaiStream.Mod((NumDims > 0 ? Dims[0] : 1), NumElementsPerBlock) == 0)) ))
                         {
                             throw new ValidationExprError(_type, m_io, "/types/gguf_body/types/gguf_tensor_info/seq/3");
                         }
@@ -841,7 +844,7 @@ namespace Kaitai
                     _type = ((Gguf.GgmlType) m_io.ReadU4be());
                     {
                         GgmlType M_ = _type;
-                        if (!( ((((int) M_) < 43) && (NumElementsPerBlock != 0) && (KaitaiStream.Mod((NumDims > 0 ? Dims[0] : 1), NumElementsPerBlock) == 0)) ))
+                        if (!( ((NumElementsPerBlock != 0) && (KaitaiStream.Mod((NumDims > 0 ? Dims[0] : 1), NumElementsPerBlock) == 0)) ))
                         {
                             throw new ValidationExprError(_type, m_io, "/types/gguf_body/types/gguf_tensor_info/seq/3");
                         }
@@ -921,7 +924,7 @@ namespace Kaitai
                         if (f_lenBlock)
                             return _lenBlock;
                         f_lenBlock = true;
-                        _lenBlock = (int) (new List<int> { 4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18 }[((int) Type)]);
+                        _lenBlock = (int) ((Type == Gguf.GgmlType.Pq20 ? 34 : (Type == Gguf.GgmlType.Ptq10 ? 28 : new List<int> { 4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18, 1 }[((int) Type)])));
                         return _lenBlock;
                     }
                 }
@@ -994,7 +997,7 @@ namespace Kaitai
                         if (f_numElementsPerBlock)
                             return _numElementsPerBlock;
                         f_numElementsPerBlock = true;
-                        _numElementsPerBlock = (int) (new List<int> { 1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64 }[((int) Type)]);
+                        _numElementsPerBlock = (int) (( ((Type == Gguf.GgmlType.Pq20) || (Type == Gguf.GgmlType.Ptq10))  ? 128 : (((int) Type) >= 44 ? 0 : new List<int> { 1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64, 1 }[((int) Type)])));
                         return _numElementsPerBlock;
                     }
                 }
@@ -1006,7 +1009,7 @@ namespace Kaitai
                 /// when reading the tensor data.
                 /// </summary>
                 /// <remarks>
-                /// Reference: <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L884-L893">Git tag "v0.27.0"</a>
+                /// Reference: <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L880-L889">Git tag "v1.3.0"</a>
                 /// </remarks>
                 public byte[] Padding
                 {
@@ -1213,7 +1216,7 @@ namespace Kaitai
             }
 
             /// <remarks>
-            /// Reference: <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L239-L260">Git tag "v0.27.0"</a>
+            /// Reference: <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L245-L266">Git tag "v1.3.0"</a>
             /// </remarks>
             public partial class GgufValue : KaitaiStruct
             {
@@ -1368,7 +1371,7 @@ namespace Kaitai
             /// such key.
             /// </summary>
             /// <remarks>
-            /// Reference: <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L622-L630">Git tag "v0.27.0"</a>
+            /// Reference: <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L608-L616">Git tag "v1.3.0"</a>
             /// </remarks>
             public uint Alignment
             {
@@ -1427,8 +1430,8 @@ namespace Kaitai
             public ulong NumKvPairs { get { return _numKvPairs; } }
 
             /// <summary>
-            /// Key-value pairs. ggml (v0.27.0)
-            /// [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L575-L578)
+            /// Key-value pairs. ggml (v1.3.0)
+            /// [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L561-L564)
             /// duplicate keys, but this Kaitai Struct implementation can't detect
             /// them. If there are multiple `general.alignment` keys, the last one is
             /// used for the `alignment` value instance.
@@ -1436,15 +1439,15 @@ namespace Kaitai
             public List<GgufKv> KvPairs { get { return _kvPairs; } }
 
             /// <summary>
-            /// Tensor metadata. ggml (v0.27.0)
-            /// [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L664-L669)
+            /// Tensor metadata. ggml (v1.3.0)
+            /// [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L655-L660)
             /// duplicate tensor names, but this Kaitai Struct implementation can't
             /// detect them.
             /// </summary>
             public List<GgufTensorInfo> TensorInfos { get { return _tensorInfos; } }
 
             /// <remarks>
-            /// Reference: <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L780-L785">Git tag "v0.27.0"</a>
+            /// Reference: <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L776-L781">Git tag "v1.3.0"</a>
             /// </remarks>
             public byte[] Padding { get { return _padding; } }
             public byte[] Unnamed_6 { get { return __unnamed6; } }

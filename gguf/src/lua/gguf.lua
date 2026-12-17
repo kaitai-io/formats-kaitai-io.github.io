@@ -17,7 +17,7 @@ local str_decode = require("string_decode")
 -- A GGUF file consists of a header with metadata as key-value pairs (model
 -- architecture, hyperparameters, tokenizer, etc.), a description of each
 -- tensor (name, dimensions, type and offset), and finally the tensor data.
--- See also: Git tag "v0.27.0" (https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md)
+-- See also: Git tag "v1.3.0" (https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md)
 Gguf = class.class(KaitaiStruct)
 
 Gguf.GgmlType = enum.Enum {
@@ -64,6 +64,9 @@ Gguf.GgmlType = enum.Enum {
   nvfp4 = 40,
   q1_0 = 41,
   q2_0 = 42,
+  f8_e4m3 = 43,
+  pq2_0 = 142,
+  ptq1_0 = 143,
 }
 
 Gguf.GgufType = enum.Enum {
@@ -222,7 +225,7 @@ end
 -- 
 -- Global alignment - from the `general.alignment` key, or 32 if there's no
 -- such key.
--- See also: Git tag "v0.27.0" (https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L622-L630)
+-- See also: Git tag "v1.3.0" (https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L608-L616)
 Gguf.GgufBody.property.alignment = {}
 function Gguf.GgufBody.property.alignment:get()
   if self._m_alignment ~= nil then
@@ -255,23 +258,23 @@ end
 -- 
 -- The number of key-value pairs in the file header.
 -- 
--- Key-value pairs. ggml (v0.27.0)
--- [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L575-L578)
+-- Key-value pairs. ggml (v1.3.0)
+-- [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L561-L564)
 -- duplicate keys, but this Kaitai Struct implementation can't detect
 -- them. If there are multiple `general.alignment` keys, the last one is
 -- used for the `alignment` value instance.
 -- 
--- Tensor metadata. ggml (v0.27.0)
--- [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L664-L669)
+-- Tensor metadata. ggml (v1.3.0)
+-- [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L655-L660)
 -- duplicate tensor names, but this Kaitai Struct implementation can't
 -- detect them.
 -- 
--- See also: Git tag "v0.27.0" (https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L780-L785)
+-- See also: Git tag "v1.3.0" (https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L776-L781)
 
 -- 
--- Nested arrays are supported. Although ggml (v0.27.0) doesn't support them,
+-- Nested arrays are supported. Although ggml (v1.3.0) doesn't support them,
 -- they are explicitly allowed by `gguf.md` - see
--- <https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L221>.
+-- <https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L227>.
 Gguf.GgufBody.GgufArray = class.class(KaitaiStruct)
 
 function Gguf.GgufBody.GgufArray:_init(io, parent, root, is_le)
@@ -354,7 +357,7 @@ function Gguf.GgufBody.GgufBool:_read_be()
 end
 
 -- 
--- See also: Git tag "v0.27.0" (https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L321)
+-- See also: Git tag "v1.3.0" (https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L321)
 Gguf.GgufBody.GgufBool.property.value = {}
 function Gguf.GgufBody.GgufBool.property.value:get()
   if self._m_value ~= nil then
@@ -547,7 +550,7 @@ end
 
 
 -- 
--- See also: Git tag "v0.27.0" (https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L262-L275)
+-- See also: Git tag "v1.3.0" (https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L268-L281)
 Gguf.GgufBody.GgufKv = class.class(KaitaiStruct)
 
 function Gguf.GgufBody.GgufKv:_init(prev_alignment, io, parent, root, is_le)
@@ -616,7 +619,7 @@ end
 
 
 -- 
--- See also: Git tag "v0.27.0" (https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L232-L237)
+-- See also: Git tag "v1.3.0" (https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L238-L243)
 Gguf.GgufBody.GgufStr = class.class(KaitaiStruct)
 
 function Gguf.GgufBody.GgufStr:_init(io, parent, root, is_le)
@@ -650,7 +653,7 @@ end
 
 
 -- 
--- See also: Git tag "v0.27.0" (https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L305-L325)
+-- See also: Git tag "v1.3.0" (https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L311-L331)
 Gguf.GgufBody.GgufTensorInfo = class.class(KaitaiStruct)
 
 function Gguf.GgufBody.GgufTensorInfo:_init(expected_offset, io, parent, root, is_le)
@@ -692,7 +695,7 @@ function Gguf.GgufBody.GgufTensorInfo:_read_le()
   end
   self.type = Gguf.GgmlType(self._io:read_u4le())
   local _ = self.type
-  if not( ((_.value < 43) and (self.num_elements_per_block ~= 0) and (utils.box_unwrap((self.num_dims > 0) and utils.box_wrap(self.dims[0 + 1]) or (1)) % self.num_elements_per_block == 0)) ) then
+  if not( ((self.num_elements_per_block ~= 0) and (utils.box_unwrap((self.num_dims > 0) and utils.box_wrap(self.dims[0 + 1]) or (1)) % self.num_elements_per_block == 0)) ) then
     error("ValidationExprError")
   end
   self.offset = self._io:read_u8le()
@@ -720,7 +723,7 @@ function Gguf.GgufBody.GgufTensorInfo:_read_be()
   end
   self.type = Gguf.GgmlType(self._io:read_u4be())
   local _ = self.type
-  if not( ((_.value < 43) and (self.num_elements_per_block ~= 0) and (utils.box_unwrap((self.num_dims > 0) and utils.box_wrap(self.dims[0 + 1]) or (1)) % self.num_elements_per_block == 0)) ) then
+  if not( ((self.num_elements_per_block ~= 0) and (utils.box_unwrap((self.num_dims > 0) and utils.box_wrap(self.dims[0 + 1]) or (1)) % self.num_elements_per_block == 0)) ) then
     error("ValidationExprError")
   end
   self.offset = self._io:read_u8be()
@@ -780,7 +783,7 @@ function Gguf.GgufBody.GgufTensorInfo.property.len_block:get()
     return self._m_len_block
   end
 
-  self._m_len_block = {4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18}[self.type.value + 1]
+  self._m_len_block = utils.box_unwrap((self.type == Gguf.GgmlType.pq2_0) and utils.box_wrap(34) or (utils.box_unwrap((self.type == Gguf.GgmlType.ptq1_0) and utils.box_wrap(28) or ({4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18, 1}[self.type.value + 1]))))
   return self._m_len_block
 end
 
@@ -834,14 +837,14 @@ function Gguf.GgufBody.GgufTensorInfo.property.num_elements_per_block:get()
     return self._m_num_elements_per_block
   end
 
-  self._m_num_elements_per_block = {1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64}[self.type.value + 1]
+  self._m_num_elements_per_block = utils.box_unwrap(( ((self.type == Gguf.GgmlType.pq2_0) or (self.type == Gguf.GgmlType.ptq1_0)) ) and utils.box_wrap(128) or (utils.box_unwrap((self.type.value >= 44) and utils.box_wrap(0) or ({1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64, 1}[self.type.value + 1]))))
   return self._m_num_elements_per_block
 end
 
 -- 
 -- Padding after the data. ggml requires it even after the last tensor
 -- when reading the tensor data.
--- See also: Git tag "v0.27.0" (https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L884-L893)
+-- See also: Git tag "v1.3.0" (https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L880-L889)
 Gguf.GgufBody.GgufTensorInfo.property.padding = {}
 function Gguf.GgufBody.GgufTensorInfo.property.padding:get()
   if self._m_padding ~= nil then
@@ -983,7 +986,7 @@ end
 
 
 -- 
--- See also: Git tag "v0.27.0" (https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L239-L260)
+-- See also: Git tag "v1.3.0" (https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L245-L266)
 Gguf.GgufBody.GgufValue = class.class(KaitaiStruct)
 
 function Gguf.GgufBody.GgufValue:_init(type, io, parent, root, is_le)

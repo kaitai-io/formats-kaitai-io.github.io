@@ -16,7 +16,7 @@ end
 # A GGUF file consists of a header with metadata as key-value pairs (model
 # architecture, hyperparameters, tokenizer, etc.), a description of each
 # tensor (name, dimensions, type and offset), and finally the tensor data.
-# @see https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md Git tag "v0.27.0"
+# @see https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md Git tag "v1.3.0"
 class Gguf < Kaitai::Struct::Struct
 
   GGML_TYPE = {
@@ -63,6 +63,9 @@ class Gguf < Kaitai::Struct::Struct
     40 => :ggml_type_nvfp4,
     41 => :ggml_type_q1_0,
     42 => :ggml_type_q2_0,
+    43 => :ggml_type_f8_e4m3,
+    142 => :ggml_type_pq2_0,
+    143 => :ggml_type_ptq1_0,
   }
   I__GGML_TYPE = GGML_TYPE.invert
 
@@ -164,9 +167,9 @@ class Gguf < Kaitai::Struct::Struct
     end
 
     ##
-    # Nested arrays are supported. Although ggml (v0.27.0) doesn't support them,
+    # Nested arrays are supported. Although ggml (v1.3.0) doesn't support them,
     # they are explicitly allowed by `gguf.md` - see
-    # <https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L221>.
+    # <https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L227>.
     class GgufArray < Kaitai::Struct::Struct
       def initialize(_io, _parent = nil, _root = nil, _is_le = nil)
         super(_io, _parent, _root)
@@ -243,7 +246,7 @@ class Gguf < Kaitai::Struct::Struct
       end
 
       ##
-      # @see https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L321 Git tag "v0.27.0"
+      # @see https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L321 Git tag "v1.3.0"
       def value
         return @value unless @value.nil?
         @value = value_raw != 0
@@ -433,7 +436,7 @@ class Gguf < Kaitai::Struct::Struct
     end
 
     ##
-    # @see https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L262-L275 Git tag "v0.27.0"
+    # @see https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L268-L281 Git tag "v1.3.0"
     class GgufKv < Kaitai::Struct::Struct
       def initialize(_io, _parent = nil, _root = nil, _is_le = nil, prev_alignment)
         super(_io, _parent, _root)
@@ -489,7 +492,7 @@ class Gguf < Kaitai::Struct::Struct
     end
 
     ##
-    # @see https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L232-L237 Git tag "v0.27.0"
+    # @see https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L238-L243 Git tag "v1.3.0"
     class GgufStr < Kaitai::Struct::Struct
       def initialize(_io, _parent = nil, _root = nil, _is_le = nil)
         super(_io, _parent, _root)
@@ -525,7 +528,7 @@ class Gguf < Kaitai::Struct::Struct
     end
 
     ##
-    # @see https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L305-L325 Git tag "v0.27.0"
+    # @see https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L311-L331 Git tag "v1.3.0"
     class GgufTensorInfo < Kaitai::Struct::Struct
       def initialize(_io, _parent = nil, _root = nil, _is_le = nil, expected_offset)
         super(_io, _parent, _root)
@@ -559,7 +562,7 @@ class Gguf < Kaitai::Struct::Struct
         }
         @type = Kaitai::Struct::Stream::resolve_enum(Gguf::GGML_TYPE, @_io.read_u4le)
         _ = @type
-        raise Kaitai::Struct::ValidationExprError.new(@type, @_io, "/types/gguf_body/types/gguf_tensor_info/seq/3") if not  (((Gguf::I__GGML_TYPE[_] || _) < 43) && (num_elements_per_block != 0) && ((num_dims > 0 ? dims[0] : 1) % num_elements_per_block == 0)) 
+        raise Kaitai::Struct::ValidationExprError.new(@type, @_io, "/types/gguf_body/types/gguf_tensor_info/seq/3") if not  ((num_elements_per_block != 0) && ((num_dims > 0 ? dims[0] : 1) % num_elements_per_block == 0)) 
         @offset = @_io.read_u8le
         raise Kaitai::Struct::ValidationNotEqualError.new(expected_offset, @offset, @_io, "/types/gguf_body/types/gguf_tensor_info/seq/4") if not @offset == expected_offset
         self
@@ -578,7 +581,7 @@ class Gguf < Kaitai::Struct::Struct
         }
         @type = Kaitai::Struct::Stream::resolve_enum(Gguf::GGML_TYPE, @_io.read_u4be)
         _ = @type
-        raise Kaitai::Struct::ValidationExprError.new(@type, @_io, "/types/gguf_body/types/gguf_tensor_info/seq/3") if not  (((Gguf::I__GGML_TYPE[_] || _) < 43) && (num_elements_per_block != 0) && ((num_dims > 0 ? dims[0] : 1) % num_elements_per_block == 0)) 
+        raise Kaitai::Struct::ValidationExprError.new(@type, @_io, "/types/gguf_body/types/gguf_tensor_info/seq/3") if not  ((num_elements_per_block != 0) && ((num_dims > 0 ? dims[0] : 1) % num_elements_per_block == 0)) 
         @offset = @_io.read_u8be
         raise Kaitai::Struct::ValidationNotEqualError.new(expected_offset, @offset, @_io, "/types/gguf_body/types/gguf_tensor_info/seq/4") if not @offset == expected_offset
         self
@@ -618,7 +621,7 @@ class Gguf < Kaitai::Struct::Struct
       # Size of a block in bytes
       def len_block
         return @len_block unless @len_block.nil?
-        @len_block = [4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18][(Gguf::I__GGML_TYPE[type] || type)]
+        @len_block = (type == :ggml_type_pq2_0 ? 34 : (type == :ggml_type_ptq1_0 ? 28 : [4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18, 1][(Gguf::I__GGML_TYPE[type] || type)]))
         @len_block
       end
       def len_data
@@ -649,14 +652,14 @@ class Gguf < Kaitai::Struct::Struct
       # Number of elements in a block
       def num_elements_per_block
         return @num_elements_per_block unless @num_elements_per_block.nil?
-        @num_elements_per_block = [1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64][(Gguf::I__GGML_TYPE[type] || type)]
+        @num_elements_per_block = ( ((type == :ggml_type_pq2_0) || (type == :ggml_type_ptq1_0))  ? 128 : ((Gguf::I__GGML_TYPE[type] || type) >= 44 ? 0 : [1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64, 1][(Gguf::I__GGML_TYPE[type] || type)]))
         @num_elements_per_block
       end
 
       ##
       # Padding after the data. ggml requires it even after the last tensor
       # when reading the tensor data.
-      # @see https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L884-L893 Git tag "v0.27.0"
+      # @see https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L880-L889 Git tag "v1.3.0"
       def padding
         return @padding unless @padding.nil?
         _pos = @_io.pos
@@ -801,7 +804,7 @@ class Gguf < Kaitai::Struct::Struct
     end
 
     ##
-    # @see https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L239-L260 Git tag "v0.27.0"
+    # @see https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L245-L266 Git tag "v1.3.0"
     class GgufValue < Kaitai::Struct::Struct
       def initialize(_io, _parent = nil, _root = nil, _is_le = nil, type)
         super(_io, _parent, _root)
@@ -892,7 +895,7 @@ class Gguf < Kaitai::Struct::Struct
     ##
     # Global alignment - from the `general.alignment` key, or 32 if there's no
     # such key.
-    # @see https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L622-L630 Git tag "v0.27.0"
+    # @see https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L608-L616 Git tag "v1.3.0"
     def alignment
       return @alignment unless @alignment.nil?
       @alignment = (kv_pairs.length != 0 ? kv_pairs.last.alignment : 32)
@@ -923,22 +926,22 @@ class Gguf < Kaitai::Struct::Struct
     attr_reader :num_kv_pairs
 
     ##
-    # Key-value pairs. ggml (v0.27.0)
-    # [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L575-L578)
+    # Key-value pairs. ggml (v1.3.0)
+    # [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L561-L564)
     # duplicate keys, but this Kaitai Struct implementation can't detect
     # them. If there are multiple `general.alignment` keys, the last one is
     # used for the `alignment` value instance.
     attr_reader :kv_pairs
 
     ##
-    # Tensor metadata. ggml (v0.27.0)
-    # [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L664-L669)
+    # Tensor metadata. ggml (v1.3.0)
+    # [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L655-L660)
     # duplicate tensor names, but this Kaitai Struct implementation can't
     # detect them.
     attr_reader :tensor_infos
 
     ##
-    # @see https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L780-L785 Git tag "v0.27.0"
+    # @see https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L776-L781 Git tag "v1.3.0"
     attr_reader :padding
     attr_reader :_unnamed6
   end

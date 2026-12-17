@@ -204,8 +204,8 @@ namespace Gguf {
         public function numKvPairs() { return $this->_m_numKvPairs; }
 
         /**
-         * Key-value pairs. ggml (v0.27.0)
-         * [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L575-L578)
+         * Key-value pairs. ggml (v1.3.0)
+         * [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L561-L564)
          * duplicate keys, but this Kaitai Struct implementation can't detect
          * them. If there are multiple `general.alignment` keys, the last one is
          * used for the `alignment` value instance.
@@ -213,8 +213,8 @@ namespace Gguf {
         public function kvPairs() { return $this->_m_kvPairs; }
 
         /**
-         * Tensor metadata. ggml (v0.27.0)
-         * [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L664-L669)
+         * Tensor metadata. ggml (v1.3.0)
+         * [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L655-L660)
          * duplicate tensor names, but this Kaitai Struct implementation can't
          * detect them.
          */
@@ -225,9 +225,9 @@ namespace Gguf {
 }
 
 /**
- * Nested arrays are supported. Although ggml (v0.27.0) doesn't support them,
+ * Nested arrays are supported. Although ggml (v1.3.0) doesn't support them,
  * they are explicitly allowed by `gguf.md` - see
- * <https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L221>.
+ * <https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L227>.
  */
 
 namespace Gguf\GgufBody {
@@ -681,7 +681,7 @@ namespace Gguf\GgufBody {
             }
             $this->_m_type = $this->_io->readU4le();
             $_ = $this->_m_type;
-            if (!( (($_ < 43) && ($this->numElementsPerBlock() != 0) && (\Kaitai\Struct\Stream::mod(($this->numDims() > 0 ? $this->dims()[0] : 1), $this->numElementsPerBlock()) == 0)) )) {
+            if (!( (($this->numElementsPerBlock() != 0) && (\Kaitai\Struct\Stream::mod(($this->numDims() > 0 ? $this->dims()[0] : 1), $this->numElementsPerBlock()) == 0)) )) {
                 throw new \Kaitai\Struct\Error\ValidationExprError($this->_m_type, $this->_io, "/types/gguf_body/types/gguf_tensor_info/seq/3");
             }
             $this->_m_offset = $this->_io->readU8le();
@@ -710,7 +710,7 @@ namespace Gguf\GgufBody {
             }
             $this->_m_type = $this->_io->readU4be();
             $_ = $this->_m_type;
-            if (!( (($_ < 43) && ($this->numElementsPerBlock() != 0) && (\Kaitai\Struct\Stream::mod(($this->numDims() > 0 ? $this->dims()[0] : 1), $this->numElementsPerBlock()) == 0)) )) {
+            if (!( (($this->numElementsPerBlock() != 0) && (\Kaitai\Struct\Stream::mod(($this->numDims() > 0 ? $this->dims()[0] : 1), $this->numElementsPerBlock()) == 0)) )) {
                 throw new \Kaitai\Struct\Error\ValidationExprError($this->_m_type, $this->_io, "/types/gguf_body/types/gguf_tensor_info/seq/3");
             }
             $this->_m_offset = $this->_io->readU8be();
@@ -764,7 +764,7 @@ namespace Gguf\GgufBody {
         public function lenBlock() {
             if ($this->_m_lenBlock !== null)
                 return $this->_m_lenBlock;
-            $this->_m_lenBlock = [4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18][$this->type()];
+            $this->_m_lenBlock = ($this->type() == \Gguf\GgmlType::PQ2_0 ? 34 : ($this->type() == \Gguf\GgmlType::PTQ1_0 ? 28 : [4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18, 1][$this->type()]));
             return $this->_m_lenBlock;
         }
         protected $_m_lenData;
@@ -807,7 +807,7 @@ namespace Gguf\GgufBody {
         public function numElementsPerBlock() {
             if ($this->_m_numElementsPerBlock !== null)
                 return $this->_m_numElementsPerBlock;
-            $this->_m_numElementsPerBlock = [1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64][$this->type()];
+            $this->_m_numElementsPerBlock = ( (($this->type() == \Gguf\GgmlType::PQ2_0) || ($this->type() == \Gguf\GgmlType::PTQ1_0))  ? 128 : ($this->type() >= 44 ? 0 : [1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64, 1][$this->type()]));
             return $this->_m_numElementsPerBlock;
         }
         protected $_m_padding;
@@ -1197,9 +1197,47 @@ namespace Gguf {
         const MXFP4 = 39;
         const NVFP4 = 40;
         const Q1_0 = 41;
+
+        /**
+         * 2-bit quantization. Each block consists of a 2-byte scale and 64 elements
+         * of 2 bits each.
+         * 
+         * Before ggml had this type, PrismML's fork of llama.cpp used the number
+         * 42 for what is now `ggml_type::pq2_0` (128 elements per block). Some
+         * files published by PrismML still have the old number, e.g.
+         * [`Ternary-Bonsai-1.7B-Q2_0.gguf`](https://huggingface.co/prism-ml/Ternary-Bonsai-1.7B-gguf/blob/40e40ecfe50bdfab51628042b1f8f4e97f08acd0/Ternary-Bonsai-1.7B-Q2_0.gguf).
+         * Like ggml, this Kaitai Struct implementation rejects such files, because
+         * the tensor sizes calculated with the block size of `ggml_type::q2_0`
+         * don't agree with the tensor offsets stored in these files.
+         */
         const Q2_0 = 42;
 
-        private const _VALUES = [0 => true, 1 => true, 2 => true, 3 => true, 4 => true, 5 => true, 6 => true, 7 => true, 8 => true, 9 => true, 10 => true, 11 => true, 12 => true, 13 => true, 14 => true, 15 => true, 16 => true, 17 => true, 18 => true, 19 => true, 20 => true, 21 => true, 22 => true, 23 => true, 24 => true, 25 => true, 26 => true, 27 => true, 28 => true, 29 => true, 30 => true, 31 => true, 32 => true, 33 => true, 34 => true, 35 => true, 36 => true, 37 => true, 38 => true, 39 => true, 40 => true, 41 => true, 42 => true];
+        /**
+         * 8-bit floating-point numbers (1 byte per element).
+         * 
+         * In July 2026, when ggml didn't have this type yet, two forks of llama.cpp
+         * used the number 43 for a different type. Its blocks consist of a 2-byte
+         * scale and 32 one-byte elements, like those of `ggml_type::q8_0`. Like
+         * ggml, this Kaitai Struct implementation rejects files with the forks'
+         * type, e.g.
+         * [`qwen2.5-1.5b-e4m3.gguf`](https://huggingface.co/RapidMark/Qwen2.5-1.5B-E4M3-GGUF/blob/e7bec03be3395978449dbac850f63b220db419de/qwen2.5-1.5b-e4m3.gguf),
+         * because the tensor sizes calculated with 1 byte per element don't agree
+         * with the tensor offsets stored in these files.
+         */
+        const F8_E4M3 = 43;
+
+        /**
+         * Variant of `ggml_type::q2_0` with 128 elements per block instead of 64.
+         * 
+         * Comes from PrismML's fork of llama.cpp and was never part of ggml. ggml
+         * rejects this type, but this Kaitai Struct implementation accepts it,
+         * because files with it exist, e.g.
+         * [`Ternary-Bonsai-1.7B-PQ2_0.gguf`](https://huggingface.co/prism-ml/Ternary-Bonsai-1.7B-gguf/blob/40e40ecfe50bdfab51628042b1f8f4e97f08acd0/Ternary-Bonsai-1.7B-PQ2_0.gguf).
+         */
+        const PQ2_0 = 142;
+        const PTQ1_0 = 143;
+
+        private const _VALUES = [0 => true, 1 => true, 2 => true, 3 => true, 4 => true, 5 => true, 6 => true, 7 => true, 8 => true, 9 => true, 10 => true, 11 => true, 12 => true, 13 => true, 14 => true, 15 => true, 16 => true, 17 => true, 18 => true, 19 => true, 20 => true, 21 => true, 22 => true, 23 => true, 24 => true, 25 => true, 26 => true, 27 => true, 28 => true, 29 => true, 30 => true, 31 => true, 32 => true, 33 => true, 34 => true, 35 => true, 36 => true, 37 => true, 38 => true, 39 => true, 40 => true, 41 => true, 42 => true, 43 => true, 142 => true, 143 => true];
 
         public static function isDefined(int $v): bool {
             return isset(self::_VALUES[$v]);

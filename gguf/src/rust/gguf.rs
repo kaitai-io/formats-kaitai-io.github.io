@@ -21,7 +21,7 @@ use std::rc::{Rc, Weak};
  * A GGUF file consists of a header with metadata as key-value pairs (model
  * architecture, hyperparameters, tokenizer, etc.), a description of each
  * tensor (name, dimensions, type and offset), and finally the tensor data.
- * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md Git tag "v0.27.0"
+ * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md Git tag "v1.3.0"
  */
 
 #[derive(Default, Debug, Clone)]
@@ -250,7 +250,46 @@ pub enum Gguf_GgmlType {
     Mxfp4,
     Nvfp4,
     Q10,
+
+    /**
+     * 2-bit quantization. Each block consists of a 2-byte scale and 64 elements
+     * of 2 bits each.
+     * 
+     * Before ggml had this type, PrismML's fork of llama.cpp used the number
+     * 42 for what is now `ggml_type::pq2_0` (128 elements per block). Some
+     * files published by PrismML still have the old number, e.g.
+     * [`Ternary-Bonsai-1.7B-Q2_0.gguf`](https://huggingface.co/prism-ml/Ternary-Bonsai-1.7B-gguf/blob/40e40ecfe50bdfab51628042b1f8f4e97f08acd0/Ternary-Bonsai-1.7B-Q2_0.gguf).
+     * Like ggml, this Kaitai Struct implementation rejects such files, because
+     * the tensor sizes calculated with the block size of `ggml_type::q2_0`
+     * don't agree with the tensor offsets stored in these files.
+     */
     Q20,
+
+    /**
+     * 8-bit floating-point numbers (1 byte per element).
+     * 
+     * In July 2026, when ggml didn't have this type yet, two forks of llama.cpp
+     * used the number 43 for a different type. Its blocks consist of a 2-byte
+     * scale and 32 one-byte elements, like those of `ggml_type::q8_0`. Like
+     * ggml, this Kaitai Struct implementation rejects files with the forks'
+     * type, e.g.
+     * [`qwen2.5-1.5b-e4m3.gguf`](https://huggingface.co/RapidMark/Qwen2.5-1.5B-E4M3-GGUF/blob/e7bec03be3395978449dbac850f63b220db419de/qwen2.5-1.5b-e4m3.gguf),
+     * because the tensor sizes calculated with 1 byte per element don't agree
+     * with the tensor offsets stored in these files.
+     */
+    F8E4m3,
+
+    /**
+     * Variant of `ggml_type::q2_0` with 128 elements per block instead of 64.
+     * 
+     * Comes from PrismML's fork of llama.cpp and was never part of ggml. ggml
+     * rejects this type, but this Kaitai Struct implementation accepts it,
+     * because files with it exist, e.g.
+     * [`Ternary-Bonsai-1.7B-PQ2_0.gguf`](https://huggingface.co/prism-ml/Ternary-Bonsai-1.7B-gguf/blob/40e40ecfe50bdfab51628042b1f8f4e97f08acd0/Ternary-Bonsai-1.7B-PQ2_0.gguf).
+     * \sa https://github.com/PrismML-Eng/llama.cpp/blob/cefef7c9d1415814ef2d00ca721ee1b8a6984d55/ggml/include/ggml.h#L433-L435 Git tag "prism-b12368-cefef7c"
+     */
+    Pq20,
+    Ptq10,
     Unknown(i64),
 }
 
@@ -301,6 +340,9 @@ impl TryFrom<i64> for Gguf_GgmlType {
             40 => Ok(Gguf_GgmlType::Nvfp4),
             41 => Ok(Gguf_GgmlType::Q10),
             42 => Ok(Gguf_GgmlType::Q20),
+            43 => Ok(Gguf_GgmlType::F8E4m3),
+            142 => Ok(Gguf_GgmlType::Pq20),
+            143 => Ok(Gguf_GgmlType::Ptq10),
             _ => Ok(Gguf_GgmlType::Unknown(flag)),
         }
     }
@@ -352,6 +394,9 @@ impl From<&Gguf_GgmlType> for i64 {
             Gguf_GgmlType::Nvfp4 => 40,
             Gguf_GgmlType::Q10 => 41,
             Gguf_GgmlType::Q20 => 42,
+            Gguf_GgmlType::F8E4m3 => 43,
+            Gguf_GgmlType::Pq20 => 142,
+            Gguf_GgmlType::Ptq10 => 143,
             Gguf_GgmlType::Unknown(v) => v
         }
     }
@@ -517,7 +562,7 @@ impl Gguf_GgufBody {
     /**
      * Global alignment - from the `general.alignment` key, or 32 if there's no
      * such key.
-     * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L622-L630 Git tag "v0.27.0"
+     * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L608-L616 Git tag "v1.3.0"
      */
     pub fn alignment(
         &self
@@ -584,8 +629,8 @@ impl Gguf_GgufBody {
 }
 
 /**
- * Key-value pairs. ggml (v0.27.0)
- * [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L575-L578)
+ * Key-value pairs. ggml (v1.3.0)
+ * [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L561-L564)
  * duplicate keys, but this Kaitai Struct implementation can't detect
  * them. If there are multiple `general.alignment` keys, the last one is
  * used for the `alignment` value instance.
@@ -597,8 +642,8 @@ impl Gguf_GgufBody {
 }
 
 /**
- * Tensor metadata. ggml (v0.27.0)
- * [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L664-L669)
+ * Tensor metadata. ggml (v1.3.0)
+ * [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L655-L660)
  * duplicate tensor names, but this Kaitai Struct implementation can't
  * detect them.
  */
@@ -609,7 +654,7 @@ impl Gguf_GgufBody {
 }
 
 /**
- * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L780-L785 Git tag "v0.27.0"
+ * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L776-L781 Git tag "v1.3.0"
  */
 impl Gguf_GgufBody {
     pub fn padding(&self) -> Ref<'_, Vec<u8>> {
@@ -628,9 +673,9 @@ impl Gguf_GgufBody {
 }
 
 /**
- * Nested arrays are supported. Although ggml (v0.27.0) doesn't support them,
+ * Nested arrays are supported. Although ggml (v1.3.0) doesn't support them,
  * they are explicitly allowed by `gguf.md` - see
- * <https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L221>.
+ * <https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L227>.
  */
 
 #[derive(Default, Debug, Clone)]
@@ -744,7 +789,7 @@ impl Gguf_GgufBody_GgufBool {
 impl Gguf_GgufBody_GgufBool {
 
     /**
-     * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L321 Git tag "v0.27.0"
+     * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L321 Git tag "v1.3.0"
      */
     pub fn value(
         &self
@@ -1061,7 +1106,7 @@ impl Gguf_GgufBody_GgufInt8 {
 }
 
 /**
- * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L262-L275 Git tag "v0.27.0"
+ * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L268-L281 Git tag "v1.3.0"
  */
 
 #[derive(Default, Debug, Clone)]
@@ -1166,7 +1211,7 @@ impl Gguf_GgufBody_GgufKv {
 }
 
 /**
- * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L232-L237 Git tag "v0.27.0"
+ * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L238-L243 Git tag "v1.3.0"
  */
 
 #[derive(Default, Debug, Clone)]
@@ -1225,7 +1270,7 @@ impl Gguf_GgufBody_GgufStr {
 }
 
 /**
- * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L305-L325 Git tag "v0.27.0"
+ * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L311-L331 Git tag "v1.3.0"
  */
 
 #[derive(Default, Debug, Clone)]
@@ -1300,7 +1345,7 @@ impl KStruct for Gguf_GgufBody_GgufTensorInfo {
         }
         *self_rc.type.borrow_mut() = (_io.read_u4()? as i64).try_into()?;
         let _tmpa = *self_rc.type();
-        if !( ((((i64::from(&_tmpa) as i32) < (43 as i32))) && (((*self_rc.num_elements_per_block()? as i32) != (0 as i32))) && (((modulo(if ((*self_rc.num_dims() as u32) > (0 as u32)) { self_rc.dims()[0 as usize] } else { 1 } as i64, *self_rc.num_elements_per_block()? as i64) as i32) == (0 as i32)))) ) {
+        if !( ((((*self_rc.num_elements_per_block()? as i32) != (0 as i32))) && (((modulo(if ((*self_rc.num_dims() as u32) > (0 as u32)) { self_rc.dims()[0 as usize] } else { 1 } as i64, *self_rc.num_elements_per_block()? as i64) as i32) == (0 as i32)))) ) {
             return Err(KError::ValidationFailed(ValidationFailedError { kind: ValidationKind::Expr, src_path: "/types/gguf_body/types/gguf_tensor_info/seq/3".to_string() }));
         }
         *self_rc.offset.borrow_mut() = if *self_rc._is_le.borrow() == 1 { _io.read_u8le()?.into() } else { _io.read_u8be()?.into() };
@@ -1396,7 +1441,7 @@ impl Gguf_GgufBody_GgufTensorInfo {
             return Ok(self.len_block.borrow());
         }
         self.f_len_block.set(true);
-        *self.len_block.borrow_mut() = (vec![4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18][i64::from(&*self.type()) as usize]) as i32;
+        *self.len_block.borrow_mut() = (if *self.type() == Gguf_GgmlType::Pq20 { 34 } else { if *self.type() == Gguf_GgmlType::Ptq10 { 28 } else { vec![4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18, 1][i64::from(&*self.type()) as usize] } }) as i32;
         Ok(self.len_block.borrow())
     }
     pub fn len_data(
@@ -1474,14 +1519,14 @@ impl Gguf_GgufBody_GgufTensorInfo {
             return Ok(self.num_elements_per_block.borrow());
         }
         self.f_num_elements_per_block.set(true);
-        *self.num_elements_per_block.borrow_mut() = (vec![1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64][i64::from(&*self.type()) as usize]) as i32;
+        *self.num_elements_per_block.borrow_mut() = (if  ((*self.type() == Gguf_GgmlType::Pq20) || (*self.type() == Gguf_GgmlType::Ptq10))  { 128 } else { if ((i64::from(&*self.type()) as i32) >= (44 as i32)) { 0 } else { vec![1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64, 1][i64::from(&*self.type()) as usize] } }) as i32;
         Ok(self.num_elements_per_block.borrow())
     }
 
     /**
      * Padding after the data. ggml requires it even after the last tensor
      * when reading the tensor data.
-     * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L884-L893 Git tag "v0.27.0"
+     * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L880-L889 Git tag "v1.3.0"
      */
     pub fn padding(
         &self
@@ -1729,7 +1774,7 @@ impl Gguf_GgufBody_GgufUint8 {
 }
 
 /**
- * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L239-L260 Git tag "v0.27.0"
+ * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L245-L266 Git tag "v1.3.0"
  */
 
 #[derive(Default, Debug, Clone)]

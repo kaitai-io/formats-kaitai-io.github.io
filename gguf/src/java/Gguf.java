@@ -21,7 +21,7 @@ import java.nio.charset.StandardCharsets;
  * A GGUF file consists of a header with metadata as key-value pairs (model
  * architecture, hyperparameters, tokenizer, etc.), a description of each
  * tensor (name, dimensions, type and offset), and finally the tensor data.
- * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md">Git tag "v0.27.0"</a>
+ * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md">Git tag "v1.3.0"</a>
  */
 public class Gguf extends KaitaiStruct {
     public static Gguf fromFile(String fileName) throws IOException {
@@ -71,12 +71,15 @@ public class Gguf extends KaitaiStruct {
         MXFP4(39),
         NVFP4(40),
         Q1_0(41),
-        Q2_0(42);
+        Q2_0(42),
+        F8_E4M3(43),
+        PQ2_0(142),
+        PTQ1_0(143);
 
         private final long id;
         GgmlType(long id) { this.id = id; }
         public long id() { return id; }
-        private static final Map<Long, GgmlType> byId = new HashMap<Long, GgmlType>(43);
+        private static final Map<Long, GgmlType> byId = new HashMap<Long, GgmlType>(46);
         static {
             for (GgmlType e : GgmlType.values())
                 byId.put(e.id(), e);
@@ -242,9 +245,9 @@ public class Gguf extends KaitaiStruct {
         }
 
         /**
-         * Nested arrays are supported. Although ggml (v0.27.0) doesn't support them,
+         * Nested arrays are supported. Although ggml (v1.3.0) doesn't support them,
          * they are explicitly allowed by `gguf.md` - see
-         * <https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L221>.
+         * <https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L227>.
          */
         public static class GgufArray extends KaitaiStruct {
             private Boolean _is_le;
@@ -343,7 +346,7 @@ public class Gguf extends KaitaiStruct {
             private Boolean value;
 
             /**
-             * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L321">Git tag "v0.27.0"</a>
+             * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L321">Git tag "v1.3.0"</a>
              */
             public Boolean value() {
                 if (this.value != null)
@@ -576,7 +579,7 @@ public class Gguf extends KaitaiStruct {
         }
 
         /**
-         * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L262-L275">Git tag "v0.27.0"</a>
+         * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L268-L281">Git tag "v1.3.0"</a>
          */
         public static class GgufKv extends KaitaiStruct {
             private Boolean _is_le;
@@ -666,7 +669,7 @@ public class Gguf extends KaitaiStruct {
         }
 
         /**
-         * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L232-L237">Git tag "v0.27.0"</a>
+         * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L238-L243">Git tag "v1.3.0"</a>
          */
         public static class GgufStr extends KaitaiStruct {
             private Boolean _is_le;
@@ -710,7 +713,7 @@ public class Gguf extends KaitaiStruct {
         }
 
         /**
-         * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L305-L325">Git tag "v0.27.0"</a>
+         * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L311-L331">Git tag "v1.3.0"</a>
          */
         public static class GgufTensorInfo extends KaitaiStruct {
             private Boolean _is_le;
@@ -755,7 +758,7 @@ public class Gguf extends KaitaiStruct {
                 this.type = Gguf.GgmlType.byId(this._io.readU4le());
                 {
                     GgmlType _it = this.type;
-                    if (!( ((_it.id() < 43) && (numElementsPerBlock() != 0) && (KaitaiStream.mod((numDims() > 0 ? dims().get(((int) 0)) : 1), numElementsPerBlock()) == 0)) )) {
+                    if (!( ((numElementsPerBlock() != 0) && (KaitaiStream.mod((numDims() > 0 ? dims().get(((int) 0)) : 1), numElementsPerBlock()) == 0)) )) {
                         throw new KaitaiStream.ValidationExprError(this.type, this._io, "/types/gguf_body/types/gguf_tensor_info/seq/3");
                     }
                 }
@@ -786,7 +789,7 @@ public class Gguf extends KaitaiStruct {
                 this.type = Gguf.GgmlType.byId(this._io.readU4be());
                 {
                     GgmlType _it = this.type;
-                    if (!( ((_it.id() < 43) && (numElementsPerBlock() != 0) && (KaitaiStream.mod((numDims() > 0 ? dims().get(((int) 0)) : 1), numElementsPerBlock()) == 0)) )) {
+                    if (!( ((numElementsPerBlock() != 0) && (KaitaiStream.mod((numDims() > 0 ? dims().get(((int) 0)) : 1), numElementsPerBlock()) == 0)) )) {
                         throw new KaitaiStream.ValidationExprError(this.type, this._io, "/types/gguf_body/types/gguf_tensor_info/seq/3");
                     }
                 }
@@ -853,7 +856,7 @@ public class Gguf extends KaitaiStruct {
             public Integer lenBlock() {
                 if (this.lenBlock != null)
                     return this.lenBlock;
-                this.lenBlock = ((Number) (new ArrayList<Integer>(Arrays.asList(4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18)).get(((Number) (type().id())).intValue()))).intValue();
+                this.lenBlock = ((Number) ((type() == Gguf.GgmlType.PQ2_0 ? 34 : (type() == Gguf.GgmlType.PTQ1_0 ? 28 : new ArrayList<Integer>(Arrays.asList(4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18, 1)).get(((Number) (type().id())).intValue()))))).intValue();
                 return this.lenBlock;
             }
             private Long lenData;
@@ -896,7 +899,7 @@ public class Gguf extends KaitaiStruct {
             public Integer numElementsPerBlock() {
                 if (this.numElementsPerBlock != null)
                     return this.numElementsPerBlock;
-                this.numElementsPerBlock = ((Number) (new ArrayList<Integer>(Arrays.asList(1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64)).get(((Number) (type().id())).intValue()))).intValue();
+                this.numElementsPerBlock = ((Number) (( ((type() == Gguf.GgmlType.PQ2_0) || (type() == Gguf.GgmlType.PTQ1_0))  ? 128 : (type().id() >= 44 ? 0 : new ArrayList<Integer>(Arrays.asList(1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64, 1)).get(((Number) (type().id())).intValue()))))).intValue();
                 return this.numElementsPerBlock;
             }
             private byte[] padding;
@@ -904,7 +907,7 @@ public class Gguf extends KaitaiStruct {
             /**
              * Padding after the data. ggml requires it even after the last tensor
              * when reading the tensor data.
-             * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L884-L893">Git tag "v0.27.0"</a>
+             * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L880-L889">Git tag "v1.3.0"</a>
              */
             public byte[] padding() {
                 if (this.padding != null)
@@ -1086,7 +1089,7 @@ public class Gguf extends KaitaiStruct {
         }
 
         /**
-         * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L239-L260">Git tag "v0.27.0"</a>
+         * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L245-L266">Git tag "v1.3.0"</a>
          */
         public static class GgufValue extends KaitaiStruct {
             private Boolean _is_le;
@@ -1307,7 +1310,7 @@ public class Gguf extends KaitaiStruct {
         /**
          * Global alignment - from the `general.alignment` key, or 32 if there's no
          * such key.
-         * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L622-L630">Git tag "v0.27.0"</a>
+         * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L608-L616">Git tag "v1.3.0"</a>
          */
         public Long alignment() {
             if (this.alignment != null)
@@ -1355,8 +1358,8 @@ public class Gguf extends KaitaiStruct {
         public long numKvPairs() { return numKvPairs; }
 
         /**
-         * Key-value pairs. ggml (v0.27.0)
-         * [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L575-L578)
+         * Key-value pairs. ggml (v1.3.0)
+         * [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L561-L564)
          * duplicate keys, but this Kaitai Struct implementation can't detect
          * them. If there are multiple `general.alignment` keys, the last one is
          * used for the `alignment` value instance.
@@ -1364,15 +1367,15 @@ public class Gguf extends KaitaiStruct {
         public List<GgufKv> kvPairs() { return kvPairs; }
 
         /**
-         * Tensor metadata. ggml (v0.27.0)
-         * [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L664-L669)
+         * Tensor metadata. ggml (v1.3.0)
+         * [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L655-L660)
          * duplicate tensor names, but this Kaitai Struct implementation can't
          * detect them.
          */
         public List<GgufTensorInfo> tensorInfos() { return tensorInfos; }
 
         /**
-         * @see <a href="https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L780-L785">Git tag "v0.27.0"</a>
+         * @see <a href="https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L776-L781">Git tag "v1.3.0"</a>
          */
         public byte[] padding() { return padding; }
         public byte[] _unnamed6() { return _unnamed6; }

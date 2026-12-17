@@ -20,7 +20,7 @@ class Gguf(ReadWriteKaitaiStruct):
     tensor (name, dimensions, type and offset), and finally the tensor data.
     
     .. seealso::
-       Git tag "v0.27.0" - https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md
+       Git tag "v1.3.0" - https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md
     """
 
     class GgmlType(IntEnum):
@@ -67,6 +67,9 @@ class Gguf(ReadWriteKaitaiStruct):
         nvfp4 = 40
         q1_0 = 41
         q2_0 = 42
+        f8_e4m3 = 43
+        pq2_0 = 142
+        ptq1_0 = 143
 
     class GgufType(IntEnum):
         uint8 = 0
@@ -332,9 +335,9 @@ class Gguf(ReadWriteKaitaiStruct):
             self._dirty = False
 
         class GgufArray(ReadWriteKaitaiStruct):
-            """Nested arrays are supported. Although ggml (v0.27.0) doesn't support them,
+            """Nested arrays are supported. Although ggml (v1.3.0) doesn't support them,
             they are explicitly allowed by `gguf.md` - see
-            <https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L221>.
+            <https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L227>.
             """
             def __init__(self, _io=None, _parent=None, _root=None, _is_le=None):
                 super(Gguf.GgufBody.GgufArray, self).__init__(_io)
@@ -495,7 +498,7 @@ class Gguf(ReadWriteKaitaiStruct):
             def value(self):
                 """
                 .. seealso::
-                   Git tag "v0.27.0" - https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L321
+                   Git tag "v1.3.0" - https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L321
                 """
                 if hasattr(self, '_m_value'):
                     return self._m_value
@@ -815,7 +818,7 @@ class Gguf(ReadWriteKaitaiStruct):
         class GgufKv(ReadWriteKaitaiStruct):
             """
             .. seealso::
-               Git tag "v0.27.0" - https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L262-L275
+               Git tag "v1.3.0" - https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L268-L281
             """
             def __init__(self, prev_alignment, _io=None, _parent=None, _root=None, _is_le=None):
                 super(Gguf.GgufBody.GgufKv, self).__init__(_io)
@@ -929,7 +932,7 @@ class Gguf(ReadWriteKaitaiStruct):
         class GgufStr(ReadWriteKaitaiStruct):
             """
             .. seealso::
-               Git tag "v0.27.0" - https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L232-L237
+               Git tag "v1.3.0" - https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L238-L243
             """
             def __init__(self, _io=None, _parent=None, _root=None, _is_le=None):
                 super(Gguf.GgufBody.GgufStr, self).__init__(_io)
@@ -990,7 +993,7 @@ class Gguf(ReadWriteKaitaiStruct):
         class GgufTensorInfo(ReadWriteKaitaiStruct):
             """
             .. seealso::
-               Git tag "v0.27.0" - https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L305-L325
+               Git tag "v1.3.0" - https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L311-L331
             """
             def __init__(self, expected_offset, _io=None, _parent=None, _root=None, _is_le=None):
                 super(Gguf.GgufBody.GgufTensorInfo, self).__init__(_io)
@@ -1029,7 +1032,7 @@ class Gguf(ReadWriteKaitaiStruct):
 
                 self.type = KaitaiStream.resolve_enum(Gguf.GgmlType, self._io.read_u4le())
                 _ = self.type
-                if not  ((int(_) < 43) and (self.num_elements_per_block != 0) and ((self.dims[0] if self.num_dims > 0 else 1) % self.num_elements_per_block == 0)) :
+                if not  ((self.num_elements_per_block != 0) and ((self.dims[0] if self.num_dims > 0 else 1) % self.num_elements_per_block == 0)) :
                     raise kaitaistruct.ValidationExprError(self.type, self._io, u"/types/gguf_body/types/gguf_tensor_info/seq/3")
                 self.offset = self._io.read_u8le()
                 if not self.offset == self.expected_offset:
@@ -1053,7 +1056,7 @@ class Gguf(ReadWriteKaitaiStruct):
 
                 self.type = KaitaiStream.resolve_enum(Gguf.GgmlType, self._io.read_u4be())
                 _ = self.type
-                if not  ((int(_) < 43) and (self.num_elements_per_block != 0) and ((self.dims[0] if self.num_dims > 0 else 1) % self.num_elements_per_block == 0)) :
+                if not  ((self.num_elements_per_block != 0) and ((self.dims[0] if self.num_dims > 0 else 1) % self.num_elements_per_block == 0)) :
                     raise kaitaistruct.ValidationExprError(self.type, self._io, u"/types/gguf_body/types/gguf_tensor_info/seq/3")
                 self.offset = self._io.read_u8be()
                 if not self.offset == self.expected_offset:
@@ -1131,7 +1134,7 @@ class Gguf(ReadWriteKaitaiStruct):
                         raise kaitaistruct.ValidationLessThanError(0, self.dims[i], None, u"/types/gguf_body/types/gguf_tensor_info/seq/2")
 
                 _ = self.type
-                if not  ((int(_) < 43) and (self.num_elements_per_block != 0) and ((self.dims[0] if self.num_dims > 0 else 1) % self.num_elements_per_block == 0)) :
+                if not  ((self.num_elements_per_block != 0) and ((self.dims[0] if self.num_dims > 0 else 1) % self.num_elements_per_block == 0)) :
                     raise kaitaistruct.ValidationExprError(self.type, None, u"/types/gguf_body/types/gguf_tensor_info/seq/3")
                 if not self.offset == self.expected_offset:
                     raise kaitaistruct.ValidationNotEqualError(self.expected_offset, self.offset, None, u"/types/gguf_body/types/gguf_tensor_info/seq/4")
@@ -1212,7 +1215,7 @@ class Gguf(ReadWriteKaitaiStruct):
                 if hasattr(self, '_m_len_block'):
                     return self._m_len_block
 
-                self._m_len_block = [4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18][int(self.type)]
+                self._m_len_block = (34 if self.type == Gguf.GgmlType.pq2_0 else (28 if self.type == Gguf.GgmlType.ptq1_0 else [4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18, 1][int(self.type)]))
                 return getattr(self, '_m_len_block', None)
 
             def _invalidate_len_block(self):
@@ -1264,7 +1267,7 @@ class Gguf(ReadWriteKaitaiStruct):
                 if hasattr(self, '_m_num_elements_per_block'):
                     return self._m_num_elements_per_block
 
-                self._m_num_elements_per_block = [1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64][int(self.type)]
+                self._m_num_elements_per_block = (128 if  ((self.type == Gguf.GgmlType.pq2_0) or (self.type == Gguf.GgmlType.ptq1_0))  else (0 if int(self.type) >= 44 else [1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64, 1][int(self.type)]))
                 return getattr(self, '_m_num_elements_per_block', None)
 
             def _invalidate_num_elements_per_block(self):
@@ -1275,7 +1278,7 @@ class Gguf(ReadWriteKaitaiStruct):
                 when reading the tensor data.
                 
                 .. seealso::
-                   Git tag "v0.27.0" - https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L884-L893
+                   Git tag "v1.3.0" - https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L880-L889
                 """
                 if self._should_write_padding:
                     self._write_padding()
@@ -1517,7 +1520,7 @@ class Gguf(ReadWriteKaitaiStruct):
         class GgufValue(ReadWriteKaitaiStruct):
             """
             .. seealso::
-               Git tag "v0.27.0" - https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L239-L260
+               Git tag "v1.3.0" - https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L245-L266
             """
             def __init__(self, type, _io=None, _parent=None, _root=None, _is_le=None):
                 super(Gguf.GgufBody.GgufValue, self).__init__(_io)
@@ -1877,7 +1880,7 @@ class Gguf(ReadWriteKaitaiStruct):
             such key.
             
             .. seealso::
-               Git tag "v0.27.0" - https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L622-L630
+               Git tag "v1.3.0" - https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L608-L616
             """
             if hasattr(self, '_m_alignment'):
                 return self._m_alignment

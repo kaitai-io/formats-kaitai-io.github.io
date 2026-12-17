@@ -46,6 +46,9 @@ const std::set<gguf_t::ggml_type_t> gguf_t::_values_ggml_type_t{
     gguf_t::GGML_TYPE_NVFP4,
     gguf_t::GGML_TYPE_Q1_0,
     gguf_t::GGML_TYPE_Q2_0,
+    gguf_t::GGML_TYPE_F8_E4M3,
+    gguf_t::GGML_TYPE_PQ2_0,
+    gguf_t::GGML_TYPE_PTQ1_0,
 };
 bool gguf_t::_is_defined_ggml_type_t(gguf_t::ggml_type_t v) {
     return gguf_t::_values_ggml_type_t.find(v) != gguf_t::_values_ggml_type_t.end();
@@ -668,7 +671,7 @@ void gguf_t::gguf_body_t::gguf_tensor_info_t::_read_le() {
     m_type = static_cast<gguf_t::ggml_type_t>(m__io->read_u4le());
     {
         ggml_type_t _ = m_type;
-        if (!( ((_ < 43) && (num_elements_per_block() != 0) && (kaitai::kstream::mod(((num_dims() > 0) ? (dims()->at(0)) : (1)), num_elements_per_block()) == 0)) )) {
+        if (!( ((num_elements_per_block() != 0) && (kaitai::kstream::mod(((num_dims() > 0) ? (dims()->at(0)) : (1)), num_elements_per_block()) == 0)) )) {
             throw kaitai::validation_expr_error<gguf_t::ggml_type_t>(m_type, m__io, std::string("/types/gguf_body/types/gguf_tensor_info/seq/3"));
         }
     }
@@ -701,7 +704,7 @@ void gguf_t::gguf_body_t::gguf_tensor_info_t::_read_be() {
     m_type = static_cast<gguf_t::ggml_type_t>(m__io->read_u4be());
     {
         ggml_type_t _ = m_type;
-        if (!( ((_ < 43) && (num_elements_per_block() != 0) && (kaitai::kstream::mod(((num_dims() > 0) ? (dims()->at(0)) : (1)), num_elements_per_block()) == 0)) )) {
+        if (!( ((num_elements_per_block() != 0) && (kaitai::kstream::mod(((num_dims() > 0) ? (dims()->at(0)) : (1)), num_elements_per_block()) == 0)) )) {
             throw kaitai::validation_expr_error<gguf_t::ggml_type_t>(m_type, m__io, std::string("/types/gguf_body/types/gguf_tensor_info/seq/3"));
         }
     }
@@ -757,7 +760,7 @@ int32_t gguf_t::gguf_body_t::gguf_tensor_info_t::len_block() {
     if (f_len_block)
         return m_len_block;
     f_len_block = true;
-    m_len_block = std::unique_ptr<std::vector<int32_t>>(new std::vector<int32_t>{4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18})->at(type());
+    m_len_block = ((type() == gguf_t::GGML_TYPE_PQ2_0) ? (34) : (((type() == gguf_t::GGML_TYPE_PTQ1_0) ? (28) : (std::unique_ptr<std::vector<int32_t>>(new std::vector<int32_t>{4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18, 1})->at(type())))));
     return m_len_block;
 }
 
@@ -797,7 +800,7 @@ int32_t gguf_t::gguf_body_t::gguf_tensor_info_t::num_elements_per_block() {
     if (f_num_elements_per_block)
         return m_num_elements_per_block;
     f_num_elements_per_block = true;
-    m_num_elements_per_block = std::unique_ptr<std::vector<int32_t>>(new std::vector<int32_t>{1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64})->at(type());
+    m_num_elements_per_block = (( ((type() == gguf_t::GGML_TYPE_PQ2_0) || (type() == gguf_t::GGML_TYPE_PTQ1_0)) ) ? (128) : (((type() >= 44) ? (0) : (std::unique_ptr<std::vector<int32_t>>(new std::vector<int32_t>{1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64, 1})->at(type())))));
     return m_num_elements_per_block;
 }
 

@@ -23,7 +23,7 @@ class gguf_t;
  * A GGUF file consists of a header with metadata as key-value pairs (model
  * architecture, hyperparameters, tokenizer, etc.), a description of each
  * tensor (name, dimensions, type and offset), and finally the tensor data.
- * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md Git tag "v0.27.0"
+ * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md Git tag "v1.3.0"
  */
 
 class gguf_t : public kaitai::kstruct {
@@ -74,7 +74,10 @@ public:
         GGML_TYPE_MXFP4 = 39,
         GGML_TYPE_NVFP4 = 40,
         GGML_TYPE_Q1_0 = 41,
-        GGML_TYPE_Q2_0 = 42
+        GGML_TYPE_Q2_0 = 42,
+        GGML_TYPE_F8_E4M3 = 43,
+        GGML_TYPE_PQ2_0 = 142,
+        GGML_TYPE_PTQ1_0 = 143
     };
     static bool _is_defined_ggml_type_t(ggml_type_t v);
 
@@ -151,9 +154,9 @@ public:
         ~gguf_body_t();
 
         /**
-         * Nested arrays are supported. Although ggml (v0.27.0) doesn't support them,
+         * Nested arrays are supported. Although ggml (v1.3.0) doesn't support them,
          * they are explicitly allowed by `gguf.md` - see
-         * <https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L221>.
+         * <https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L227>.
          */
 
         class gguf_array_t : public kaitai::kstruct {
@@ -218,7 +221,7 @@ public:
         public:
 
             /**
-             * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L321 Git tag "v0.27.0"
+             * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L321 Git tag "v1.3.0"
              */
             bool value();
 
@@ -420,7 +423,7 @@ public:
         };
 
         /**
-         * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L262-L275 Git tag "v0.27.0"
+         * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L268-L281 Git tag "v1.3.0"
          */
 
         class gguf_kv_t : public kaitai::kstruct {
@@ -468,7 +471,7 @@ public:
         };
 
         /**
-         * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L232-L237 Git tag "v0.27.0"
+         * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L238-L243 Git tag "v1.3.0"
          */
 
         class gguf_str_t : public kaitai::kstruct {
@@ -505,7 +508,7 @@ public:
         };
 
         /**
-         * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L305-L325 Git tag "v0.27.0"
+         * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L311-L331 Git tag "v1.3.0"
          */
 
         class gguf_tensor_info_t : public kaitai::kstruct {
@@ -622,7 +625,7 @@ public:
             /**
              * Padding after the data. ggml requires it even after the last tensor
              * when reading the tensor data.
-             * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L884-L893 Git tag "v0.27.0"
+             * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L880-L889 Git tag "v1.3.0"
              */
             std::string padding();
 
@@ -776,7 +779,7 @@ public:
         };
 
         /**
-         * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L239-L260 Git tag "v0.27.0"
+         * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L245-L266 Git tag "v1.3.0"
          */
 
         class gguf_value_t : public kaitai::kstruct {
@@ -827,7 +830,7 @@ public:
         /**
          * Global alignment - from the `general.alignment` key, or 32 if there's no
          * such key.
-         * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L622-L630 Git tag "v0.27.0"
+         * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L608-L616 Git tag "v1.3.0"
          */
         uint32_t alignment();
 
@@ -886,8 +889,8 @@ public:
         uint64_t num_kv_pairs() const { return m_num_kv_pairs; }
 
         /**
-         * Key-value pairs. ggml (v0.27.0)
-         * [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L575-L578)
+         * Key-value pairs. ggml (v1.3.0)
+         * [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L561-L564)
          * duplicate keys, but this Kaitai Struct implementation can't detect
          * them. If there are multiple `general.alignment` keys, the last one is
          * used for the `alignment` value instance.
@@ -895,15 +898,15 @@ public:
         std::vector<std::unique_ptr<gguf_kv_t>>* kv_pairs() const { return m_kv_pairs.get(); }
 
         /**
-         * Tensor metadata. ggml (v0.27.0)
-         * [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L664-L669)
+         * Tensor metadata. ggml (v1.3.0)
+         * [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L655-L660)
          * duplicate tensor names, but this Kaitai Struct implementation can't
          * detect them.
          */
         std::vector<std::unique_ptr<gguf_tensor_info_t>>* tensor_infos() const { return m_tensor_infos.get(); }
 
         /**
-         * \sa https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L780-L785 Git tag "v0.27.0"
+         * \sa https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L776-L781 Git tag "v1.3.0"
          */
         std::string padding() const { return m_padding; }
         std::string _unnamed6() const { return m__unnamed6; }

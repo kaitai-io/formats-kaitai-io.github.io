@@ -18,7 +18,7 @@
  * A GGUF file consists of a header with metadata as key-value pairs (model
  * architecture, hyperparameters, tokenizer, etc.), a description of each
  * tensor (name, dimensions, type and offset), and finally the tensor data.
- * @see {@link https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md|Git tag "v0.27.0"}
+ * @see {@link https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md|Git tag "v1.3.0"}
  */
 
 var Gguf = (function() {
@@ -66,6 +66,9 @@ var Gguf = (function() {
     NVFP4: 40,
     Q1_0: 41,
     Q2_0: 42,
+    F8_E4M3: 43,
+    PQ2_0: 142,
+    PTQ1_0: 143,
 
     0: "F32",
     1: "F16",
@@ -110,6 +113,9 @@ var Gguf = (function() {
     40: "NVFP4",
     41: "Q1_0",
     42: "Q2_0",
+    43: "F8_E4M3",
+    142: "PQ2_0",
+    143: "PTQ1_0",
   });
 
   Gguf.GgufType = Object.freeze({
@@ -235,9 +241,9 @@ var Gguf = (function() {
     }
 
     /**
-     * Nested arrays are supported. Although ggml (v0.27.0) doesn't support them,
+     * Nested arrays are supported. Although ggml (v1.3.0) doesn't support them,
      * they are explicitly allowed by `gguf.md` - see
-     * <https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L221>.
+     * <https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L227>.
      */
 
     var GgufArray = GgufBody.GgufArray = (function() {
@@ -318,7 +324,7 @@ var Gguf = (function() {
       }
 
       /**
-       * @see {@link https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L321|Git tag "v0.27.0"}
+       * @see {@link https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L321|Git tag "v1.3.0"}
        */
       Object.defineProperty(GgufBool.prototype, 'value', {
         get: function() {
@@ -507,7 +513,7 @@ var Gguf = (function() {
     })();
 
     /**
-     * @see {@link https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L262-L275|Git tag "v0.27.0"}
+     * @see {@link https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L268-L281|Git tag "v1.3.0"}
      */
 
     var GgufKv = GgufBody.GgufKv = (function() {
@@ -575,7 +581,7 @@ var Gguf = (function() {
     })();
 
     /**
-     * @see {@link https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L232-L237|Git tag "v0.27.0"}
+     * @see {@link https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L238-L243|Git tag "v1.3.0"}
      */
 
     var GgufStr = GgufBody.GgufStr = (function() {
@@ -610,7 +616,7 @@ var Gguf = (function() {
     })();
 
     /**
-     * @see {@link https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L305-L325|Git tag "v0.27.0"}
+     * @see {@link https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L311-L331|Git tag "v1.3.0"}
      */
 
     var GgufTensorInfo = GgufBody.GgufTensorInfo = (function() {
@@ -652,7 +658,7 @@ var Gguf = (function() {
         }
         this.type = this._io.readU4le();
         var _ = this.type;
-        if (!( ((_ < 43) && (this.numElementsPerBlock != 0) && (KaitaiStream.mod((this.numDims > 0 ? this.dims[0] : 1), this.numElementsPerBlock) == 0)) )) {
+        if (!( ((this.numElementsPerBlock != 0) && (KaitaiStream.mod((this.numDims > 0 ? this.dims[0] : 1), this.numElementsPerBlock) == 0)) )) {
           throw new KaitaiStream.ValidationExprError(this.type, this._io, "/types/gguf_body/types/gguf_tensor_info/seq/3");
         }
         this.offset = this._io.readU8le();
@@ -679,7 +685,7 @@ var Gguf = (function() {
         }
         this.type = this._io.readU4be();
         var _ = this.type;
-        if (!( ((_ < 43) && (this.numElementsPerBlock != 0) && (KaitaiStream.mod((this.numDims > 0 ? this.dims[0] : 1), this.numElementsPerBlock) == 0)) )) {
+        if (!( ((this.numElementsPerBlock != 0) && (KaitaiStream.mod((this.numDims > 0 ? this.dims[0] : 1), this.numElementsPerBlock) == 0)) )) {
           throw new KaitaiStream.ValidationExprError(this.type, this._io, "/types/gguf_body/types/gguf_tensor_info/seq/3");
         }
         this.offset = this._io.readU8be();
@@ -736,7 +742,7 @@ var Gguf = (function() {
         get: function() {
           if (this._m_lenBlock !== undefined)
             return this._m_lenBlock;
-          this._m_lenBlock = [4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18][this.type];
+          this._m_lenBlock = (this.type == Gguf.GgmlType.PQ2_0 ? 34 : (this.type == Gguf.GgmlType.PTQ1_0 ? 28 : [4, 2, 18, 20, 0, 0, 22, 24, 34, 36, 84, 110, 144, 176, 210, 292, 66, 74, 98, 50, 18, 110, 82, 136, 1, 2, 4, 8, 8, 56, 2, 18, 18, 18, 54, 66, 0, 0, 0, 17, 36, 18, 18, 1][this.type]));
           return this._m_lenBlock;
         }
       });
@@ -784,7 +790,7 @@ var Gguf = (function() {
         get: function() {
           if (this._m_numElementsPerBlock !== undefined)
             return this._m_numElementsPerBlock;
-          this._m_numElementsPerBlock = [1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64][this.type];
+          this._m_numElementsPerBlock = ( ((this.type == Gguf.GgmlType.PQ2_0) || (this.type == Gguf.GgmlType.PTQ1_0))  ? 128 : (this.type >= 44 ? 0 : [1, 1, 32, 32, 0, 0, 32, 32, 32, 32, 256, 256, 256, 256, 256, 256, 256, 256, 256, 256, 32, 256, 256, 256, 1, 1, 1, 1, 1, 256, 1, 32, 32, 32, 256, 256, 0, 0, 0, 32, 64, 128, 64, 1][this.type]));
           return this._m_numElementsPerBlock;
         }
       });
@@ -792,7 +798,7 @@ var Gguf = (function() {
       /**
        * Padding after the data. ggml requires it even after the last tensor
        * when reading the tensor data.
-       * @see {@link https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L884-L893|Git tag "v0.27.0"}
+       * @see {@link https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L880-L889|Git tag "v1.3.0"}
        */
       Object.defineProperty(GgufTensorInfo.prototype, 'padding', {
         get: function() {
@@ -934,7 +940,7 @@ var Gguf = (function() {
     })();
 
     /**
-     * @see {@link https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/docs/gguf.md?plain=1#L239-L260|Git tag "v0.27.0"}
+     * @see {@link https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md?plain=1#L245-L266|Git tag "v1.3.0"}
      */
 
     var GgufValue = GgufBody.GgufValue = (function() {
@@ -1050,7 +1056,7 @@ var Gguf = (function() {
     /**
      * Global alignment - from the `general.alignment` key, or 32 if there's no
      * such key.
-     * @see {@link https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L622-L630|Git tag "v0.27.0"}
+     * @see {@link https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L608-L616|Git tag "v1.3.0"}
      */
     Object.defineProperty(GgufBody.prototype, 'alignment', {
       get: function() {
@@ -1089,22 +1095,22 @@ var Gguf = (function() {
      */
 
     /**
-     * Key-value pairs. ggml (v0.27.0)
-     * [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L575-L578)
+     * Key-value pairs. ggml (v1.3.0)
+     * [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L561-L564)
      * duplicate keys, but this Kaitai Struct implementation can't detect
      * them. If there are multiple `general.alignment` keys, the last one is
      * used for the `alignment` value instance.
      */
 
     /**
-     * Tensor metadata. ggml (v0.27.0)
-     * [rejects](https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L664-L669)
+     * Tensor metadata. ggml (v1.3.0)
+     * [rejects](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L655-L660)
      * duplicate tensor names, but this Kaitai Struct implementation can't
      * detect them.
      */
 
     /**
-     * @see {@link https://github.com/ggml-org/ggml/blob/a05c9922613c6a2230dbb1d0de679519ecafb4f0/src/gguf.cpp#L780-L785|Git tag "v0.27.0"}
+     * @see {@link https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/src/gguf.cpp#L776-L781|Git tag "v1.3.0"}
      */
 
     return GgufBody;
