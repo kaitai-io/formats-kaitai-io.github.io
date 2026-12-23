@@ -1,0 +1,169 @@
+digraph {
+	rankdir=LR;
+	node [shape=plaintext];
+	subgraph cluster__reolink_pak {
+		label="ReolinkPak";
+		graph[style=dotted];
+
+		reolink_pak__seq [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+			<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+			<TR><TD PORT="magic_pos">0</TD><TD PORT="magic_size">4</TD><TD></TD><TD PORT="magic_type">magic</TD></TR>
+			<TR><TD COLSPAN="4" PORT="magic__valid">must be any of [19, 89, 114, 50].pack('C*'), [35, 89, 114, 50].pack('C*')</TD></TR>
+			<TR><TD PORT="header_pos">4</TD><TD PORT="header_size">...</TD><TD>switch (is_64)</TD><TD PORT="header_type">header</TD></TR>
+			<TR><TD PORT="sections_pos">...</TD><TD PORT="sections_size">...</TD><TD>Section</TD><TD PORT="sections_type">sections</TD></TR>
+			<TR><TD COLSPAN="4" PORT="sections__repeat">repeat num_sections times</TD></TR>
+			<TR><TD PORT="partitions_pos">...</TD><TD PORT="partitions_size">76</TD><TD>Partition</TD><TD PORT="partitions_type">partitions</TD></TR>
+			<TR><TD COLSPAN="4" PORT="partitions__repeat">repeat num_sections times</TD></TR>
+			<TR><TD PORT="padding_pos">...</TD><TD PORT="padding_size">ofs_section_data - _io.pos</TD><TD></TD><TD PORT="padding_type">padding</TD></TR>
+			<TR><TD COLSPAN="4" PORT="padding__if">if is_64</TD></TR>
+		</TABLE>>];
+		reolink_pak__inst__header_crc32 [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+			<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+			<TR><TD PORT="header_crc32_pos">4</TD><TD PORT="header_crc32_size">4</TD><TD>u4le</TD><TD PORT="header_crc32_type">header_crc32</TD></TR>
+		</TABLE>>];
+		reolink_pak__inst__is_64 [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+			<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
+			<TR><TD>is_64</TD><TD>header_crc32 == 0</TD></TR>
+		</TABLE>>];
+		reolink_pak__inst__is_offline_fw [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+			<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
+			<TR><TD>is_offline_fw</TD><TD>magic == [35, 89, 114, 50].pack('C*')</TD></TR>
+		</TABLE>>];
+		reolink_pak__inst__len_file [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+			<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
+			<TR><TD>len_file</TD><TD>sections.last.ofs_end</TD></TR>
+		</TABLE>>];
+		reolink_pak__inst__num_sections [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+			<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
+			<TR><TD>num_sections</TD><TD>((ofs_first_section - ofs_sections) / ((is_64 ? 72 : 64) + 76))</TD></TR>
+		</TABLE>>];
+		reolink_pak__inst__ofs_first_section [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+			<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+			<TR><TD PORT="ofs_first_section_pos">(ofs_sections + 32) + 24</TD><TD PORT="ofs_first_section_size">...</TD><TD>switch (is_64)</TD><TD PORT="ofs_first_section_type">ofs_first_section</TD></TR>
+			<TR><TD COLSPAN="4" PORT="ofs_first_section__valid">must be at least (ofs_sections + (is_64 ? 72 : 64)) + 76</TD></TR>
+		</TABLE>>];
+		reolink_pak__inst__ofs_section_data [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+			<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
+			<TR><TD>ofs_section_data</TD><TD>(ofs_sections + (is_64 ? (72 + 76) * num_sections + 4 * (num_sections % 2) : (64 + 76) * num_sections))</TD></TR>
+		</TABLE>>];
+		reolink_pak__inst__ofs_sections [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+			<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
+			<TR><TD>ofs_sections</TD><TD>4 + (is_64 ? 20 : 8)</TD></TR>
+		</TABLE>>];
+reolink_pak__seq_header_switch [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+	<TR><TD BGCOLOR="#F0F2E4">case</TD><TD BGCOLOR="#F0F2E4">type</TD></TR>
+	<TR><TD>true</TD><TD PORT="case0">Header64</TD></TR>
+	<TR><TD>_</TD><TD PORT="case1">Header32</TD></TR>
+</TABLE>>];
+reolink_pak__inst__ofs_first_section_ofs_first_section_switch [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+	<TR><TD BGCOLOR="#F0F2E4">case</TD><TD BGCOLOR="#F0F2E4">type</TD></TR>
+</TABLE>>];
+		subgraph cluster__header32 {
+			label="ReolinkPak::Header32";
+			graph[style=dotted];
+
+			header32__seq [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="crc32_pos">0</TD><TD PORT="crc32_size">4</TD><TD>u4le</TD><TD PORT="crc32_type">crc32</TD></TR>
+				<TR><TD PORT="type_pos">4</TD><TD PORT="type_size">1</TD><TD>u1</TD><TD PORT="type_type">type</TD></TR>
+				<TR><TD PORT="board_type_pos">5</TD><TD PORT="board_type_size">1</TD><TD>u1</TD><TD PORT="board_type_type">board_type</TD></TR>
+				<TR><TD PORT="reserved_pos">6</TD><TD PORT="reserved_size">2</TD><TD></TD><TD PORT="reserved_type">reserved</TD></TR>
+			</TABLE>>];
+		}
+		subgraph cluster__header64 {
+			label="ReolinkPak::Header64";
+			graph[style=dotted];
+
+			header64__seq [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="magic_high_pos">0</TD><TD PORT="magic_high_size">4</TD><TD>00 00 00 00</TD><TD PORT="magic_high_type">magic_high</TD></TR>
+				<TR><TD PORT="crc32_pos">4</TD><TD PORT="crc32_size">4</TD><TD>u4le</TD><TD PORT="crc32_type">crc32</TD></TR>
+				<TR><TD PORT="crc32_high_pos">8</TD><TD PORT="crc32_high_size">4</TD><TD>00 00 00 00</TD><TD PORT="crc32_high_type">crc32_high</TD></TR>
+				<TR><TD PORT="type_pos">12</TD><TD PORT="type_size">1</TD><TD>u1</TD><TD PORT="type_type">type</TD></TR>
+				<TR><TD PORT="board_type_pos">13</TD><TD PORT="board_type_size">1</TD><TD>u1</TD><TD PORT="board_type_type">board_type</TD></TR>
+				<TR><TD PORT="reserved_pos">14</TD><TD PORT="reserved_size">6</TD><TD></TD><TD PORT="reserved_type">reserved</TD></TR>
+			</TABLE>>];
+		}
+		subgraph cluster__partition {
+			label="ReolinkPak::Partition";
+			graph[style=dotted];
+
+			partition__seq [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="name_pos">0</TD><TD PORT="name_size">32</TD><TD>str(ASCII)</TD><TD PORT="name_type">name</TD></TR>
+				<TR><TD COLSPAN="4" PORT="name__valid">must satisfy  ((len_section == 0) || (_ == section_name)) </TD></TR>
+				<TR><TD PORT="ofs_partition_pos">32</TD><TD PORT="ofs_partition_size">4</TD><TD>u4le</TD><TD PORT="ofs_partition_type">ofs_partition</TD></TR>
+				<TR><TD PORT="mtd_pos">36</TD><TD PORT="mtd_size">32</TD><TD>str(ASCII)</TD><TD PORT="mtd_type">mtd</TD></TR>
+				<TR><TD PORT="start_address_pos">68</TD><TD PORT="start_address_size">4</TD><TD>u4le</TD><TD PORT="start_address_type">start_address</TD></TR>
+				<TR><TD PORT="len_partition_pos">72</TD><TD PORT="len_partition_size">4</TD><TD>u4le</TD><TD PORT="len_partition_type">len_partition</TD></TR>
+			</TABLE>>];
+		}
+		subgraph cluster__section {
+			label="ReolinkPak::Section";
+			graph[style=dotted];
+
+			section__seq [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="name_pos">0</TD><TD PORT="name_size">32</TD><TD>str(ASCII)</TD><TD PORT="name_type">name</TD></TR>
+				<TR><TD PORT="version_pos">32</TD><TD PORT="version_size">24</TD><TD>str(ASCII)</TD><TD PORT="version_type">version</TD></TR>
+				<TR><TD PORT="ofs_section_pos">56</TD><TD PORT="ofs_section_size">...</TD><TD>switch (_root.is_64)</TD><TD PORT="ofs_section_type">ofs_section</TD></TR>
+				<TR><TD COLSPAN="4" PORT="ofs_section__valid">must be any of prev_ofs_end, 0</TD></TR>
+				<TR><TD PORT="len_section_pos">...</TD><TD PORT="len_section_size">...</TD><TD>switch (_root.is_64)</TD><TD PORT="len_section_type">len_section</TD></TR>
+				<TR><TD COLSPAN="4" PORT="len_section__valid">must satisfy  ((_ == 0) || (ofs_section != 0)) </TD></TR>
+			</TABLE>>];
+			section__inst__ofs_end [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">id</TD><TD BGCOLOR="#E0FFE0">value</TD></TR>
+				<TR><TD>ofs_end</TD><TD>(len_section != 0 ? (ofs_section + len_section) : prev_ofs_end)</TD></TR>
+			</TABLE>>];
+			section__inst__section [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+				<TR><TD BGCOLOR="#E0FFE0">pos</TD><TD BGCOLOR="#E0FFE0">size</TD><TD BGCOLOR="#E0FFE0">type</TD><TD BGCOLOR="#E0FFE0">id</TD></TR>
+				<TR><TD PORT="section_pos">ofs_section</TD><TD PORT="section_size">len_section</TD><TD></TD><TD PORT="section_type">section</TD></TR>
+			</TABLE>>];
+section__seq_ofs_section_switch [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+	<TR><TD BGCOLOR="#F0F2E4">case</TD><TD BGCOLOR="#F0F2E4">type</TD></TR>
+</TABLE>>];
+section__seq_len_section_switch [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0">
+	<TR><TD BGCOLOR="#F0F2E4">case</TD><TD BGCOLOR="#F0F2E4">type</TD></TR>
+</TABLE>>];
+		}
+	}
+	reolink_pak__seq:header_type -> reolink_pak__seq_header_switch [style=bold];
+	reolink_pak__seq_header_switch:case0 -> header64__seq [style=bold];
+	reolink_pak__seq_header_switch:case1 -> header32__seq [style=bold];
+	reolink_pak__inst__is_64:is_64_type -> reolink_pak__seq:header_type [color="#404040"];
+	reolink_pak__seq:sections_type -> section__seq [style=bold];
+	reolink_pak__inst__num_sections:num_sections_type -> reolink_pak__seq:sections__repeat [color="#404040"];
+	reolink_pak__seq:partitions_type -> partition__seq [style=bold];
+	reolink_pak__inst__num_sections:num_sections_type -> reolink_pak__seq:partitions__repeat [color="#404040"];
+	reolink_pak__inst__ofs_section_data:ofs_section_data_type -> reolink_pak__seq:padding_size [color="#404040"];
+	reolink_pak__inst__is_64:is_64_type -> reolink_pak__seq:padding__if [color="#404040"];
+	reolink_pak__inst__header_crc32:header_crc32_type -> reolink_pak__inst__is_64 [color="#404040"];
+	reolink_pak__seq:magic_type -> reolink_pak__inst__is_offline_fw [color="#404040"];
+	section__inst__ofs_end:ofs_end_type -> reolink_pak__inst__len_file [color="#404040"];
+	reolink_pak__inst__ofs_first_section:ofs_first_section_type -> reolink_pak__inst__num_sections [color="#404040"];
+	reolink_pak__inst__ofs_sections:ofs_sections_type -> reolink_pak__inst__num_sections [color="#404040"];
+	reolink_pak__inst__is_64:is_64_type -> reolink_pak__inst__num_sections [color="#404040"];
+	reolink_pak__inst__ofs_sections:ofs_sections_type -> reolink_pak__inst__ofs_first_section:ofs_first_section_pos [color="#404040"];
+	reolink_pak__inst__ofs_first_section:ofs_first_section_type -> reolink_pak__inst__ofs_first_section_ofs_first_section_switch [style=bold];
+	reolink_pak__inst__is_64:is_64_type -> reolink_pak__inst__ofs_first_section:ofs_first_section_type [color="#404040"];
+	reolink_pak__inst__ofs_sections:ofs_sections_type -> reolink_pak__inst__ofs_first_section:ofs_first_section__valid [color="#404040"];
+	reolink_pak__inst__is_64:is_64_type -> reolink_pak__inst__ofs_first_section:ofs_first_section__valid [color="#404040"];
+	reolink_pak__inst__ofs_sections:ofs_sections_type -> reolink_pak__inst__ofs_section_data [color="#404040"];
+	reolink_pak__inst__is_64:is_64_type -> reolink_pak__inst__ofs_section_data [color="#404040"];
+	reolink_pak__inst__num_sections:num_sections_type -> reolink_pak__inst__ofs_section_data [color="#404040"];
+	reolink_pak__seq:magic_size -> reolink_pak__inst__ofs_sections [color="#404040"];
+	reolink_pak__inst__is_64:is_64_type -> reolink_pak__inst__ofs_sections [color="#404040"];
+	partition__params:len_section_type -> partition__seq:name__valid [color="#404040"];
+	partition__params:section_name_type -> partition__seq:name__valid [color="#404040"];
+	section__seq:ofs_section_type -> section__seq_ofs_section_switch [style=bold];
+	reolink_pak__inst__is_64:is_64_type -> section__seq:ofs_section_type [color="#404040"];
+	section__params:prev_ofs_end_type -> section__seq:ofs_section__valid [color="#404040"];
+	section__seq:len_section_type -> section__seq_len_section_switch [style=bold];
+	reolink_pak__inst__is_64:is_64_type -> section__seq:len_section_type [color="#404040"];
+	section__seq:ofs_section_type -> section__seq:len_section__valid [color="#404040"];
+	section__seq:len_section_type -> section__inst__ofs_end [color="#404040"];
+	section__seq:ofs_section_type -> section__inst__ofs_end [color="#404040"];
+	section__params:prev_ofs_end_type -> section__inst__ofs_end [color="#404040"];
+	section__seq:ofs_section_type -> section__inst__section:section_pos [color="#404040"];
+	section__seq:len_section_type -> section__inst__section:section_size [color="#404040"];
+}

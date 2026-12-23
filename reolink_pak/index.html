@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html dir="ltr" lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Reolink PAK firmware update format spec for Kaitai Struct</title>
+  <meta name="keywords" content="kaitai,struct,binary,format,parsing,decoding,java,javascript,python,ruby,library,metadata">
+  <meta name="description" content="Kaitai Struct is a formal language for binary format specification that can be compiled into parser code">
+
+  <link rel="stylesheet" href="//kaitai.io/styles/bootstrap.min.css">
+  <link rel="stylesheet" href="//kaitai.io/styles/bootstrap-theme.min.css">
+  <link href='https://fonts.googleapis.com/css?family=Exo:400,700' rel='stylesheet' type='text/css'>
+  <link href='https://fonts.googleapis.com/css?family=Share+Tech+Mono' rel='stylesheet' type='text/css'>
+  <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
+
+  <link rel="stylesheet" href="//kaitai.io/styles/main.css" type="text/css">
+  <link rel="stylesheet" href="/pygments-default.css" type="text/css">
+  <style>
+.diagram-img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+}
+
+section.format {
+    padding: 30px 0;
+}
+
+section#format-meta, section#format-index-header {
+    background: #e3eef7;
+}
+
+section#format-diagram, section#format-index-footer {
+    background: #e9f8dd;
+}
+
+section#format-ksy, section#format-lang {
+    background: #d1eadd;
+}
+
+section#format-index .row {
+    padding-bottom: 10px;
+}
+
+  </style>
+</head>
+<body data-spy="scroll" data-target="#main-navbar" data-offset="100">
+
+    <nav class="navbar navbar-inverse navbar-fixed-top" id="main-navbar">
+        <div class="container">
+            <div class="navbar-header">
+                <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#main-navbar-collapse" aria-expanded="false">
+                    <span class="sr-only">Toggle navigation</span>
+                    <span class="icon-bar"></span>
+                    <span class="icon-bar"></span>
+                    <span class="icon-bar"></span>
+                </button>
+                <span class="navbar-brand">Kaitai Struct</span>
+            </div>
+            <div class="collapse navbar-collapse" id="main-navbar-collapse">
+                <ul class="nav navbar-nav">
+                    <li><a href="//kaitai.io/#what-is-it">What is it?</a></li>
+                    <li><a href="//kaitai.io/#quick-start">Quick Start</a></li>
+                    <li><a href="//kaitai.io/#download">Download</a></li>
+                    <li><a href="//kaitai.io/news/">News</a></li>
+                    <li class="active"><a href="//formats.kaitai.io/">Format Gallery</a></li>
+                </ul>
+                <ul class="nav navbar-nav navbar-right">
+                    <li><a href="https://ide.kaitai.io/">Try it &mdash; Web IDE</a></li>
+                    <li><a href="//doc.kaitai.io/">Documentation</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+<nav>
+    <div class="container">
+    <ol class="breadcrumb">
+        <li><a href="../">Format Gallery</a></li>
+        <li>Firmware</li>
+        <li class="active">Reolink PAK firmware update</li>
+    </ol>
+    </div>
+</nav>
+
+<section id="format-meta" class="format">
+    <div class="container">
+        <h1>Reolink PAK firmware update:
+            
+            format specification
+            
+        </h1>
+
+        <div class="row">
+            <div class="col-md-8">
+                <p><p>A <strong>Reolink PAK</strong> file is a firmware update for Reolink IP cameras, NVRs and
+home hubs. It contains images of flash partitions, such as a boot loader, a
+kernel and file systems. The section table says where each image is in the
+file, and the partition table says where it goes on the device.</p>
+<p>This Kaitai Struct implementation requires each non-empty section to have
+the same name as the partition with the same index. For empty sections, it
+doesn't compare the names, because in all known files they have no name,
+while most of their partitions have one (such as <code>NOUSE</code>). As far as we
+know, Reolink's updater checks the names too, but if they differ, it only
+skips writing the partition instead of rejecting the file.</p>
+<p>There are two variants, with 32-bit or 64-bit fields in the header and the
+section table (see <code>is_64</code>). The partition table is the same in both. Files
+of either variant start with <code>13 59 72 32</code> or <code>23 59 72 32</code> (see <code>magic</code>).</p>
+<p>&quot;Known files&quot; in the <code>doc</code>s of this Kaitai Struct implementation are the 723
+different PAK files examined for it in December 2026:</p>
+<ul>
+<li>719 PAK files: all those that the links in
+<a href="https://github.com/AT0myks/reolink-fw-archive/blob/15eb44c3c9d6b904f0f83e6787a106096832a709/pak_info.json">reolink-fw-archive 2026.11.04</a>
+lead to, except those available only after a login or on Google Drive,
+MediaFire or Dropbox,</li>
+<li>the 3 PAK files in
+<a href="https://github.com/platima/reolink-firmwares/tree/6038642749f0d69edfb4dc02ab252421c497f298">platima/reolink-firmwares</a>
+that reolink-fw-archive doesn't list,</li>
+<li>the Swann NVR8-7400 firmware from
+<a href="https://github.com/AT0myks/reolink-fw-archive/discussions/17">a discussion in reolink-fw-archive</a>.</li>
+</ul>
+<p>The links in reolink-fw-archive also lead to 112 <code>.paks</code> files, which have
+a different format and aren't counted.</p>
+<p>The statements in the <code>doc</code>s about known files can be checked with just the
+size and the first 4 KiB of each file, which contain the header and both
+tables. The Reolink model names in the <code>doc</code>s are as in <code>pak_info.json</code> of
+reolink-fw-archive.</p>
+<p>Some devices of the brand Swann use the same format.
+<a href="https://github.com/vmallet/pakler/blob/62dc878ff06326c8a92febbbcf2c15ea0d7db62d/README.md?plain=1#L3-L4">pakler</a>
+is made for &quot;<code>.pak</code> firmware files used by Swann and Reolink devices&quot;, and
+the Swann NVR8-7400 firmware among the known files is a 32-bit PAK file.</p>
+</p>
+            </div>
+            <div class="col-md-4">
+                <div class="panel panel-info">
+                    
+                    <div class="panel-heading">
+                        <h3 class="panel-title">Application</h3>
+                    </div>
+                    <div class="panel-body">
+                        ["Reolink IP cameras, NVRs and home hubs", "pakler"]
+                    </div>
+                    
+                    
+                    <div class="panel-heading">
+                        <h3 class="panel-title">File extension</h3>
+                    </div>
+                    <div class="panel-body">
+                        pak
+                    </div>
+                    
+                    
+                    <div class="panel-heading">
+                        <h3 class="panel-title">KS implementation details</h3>
+                    </div>
+                    
+                    <div class="panel-body">
+                        License: <a href="https://spdx.org/licenses/MIT.html">MIT</a>
+                    </div>
+                    
+                    
+                    <div class="panel-body">
+                        Minimal Kaitai Struct required: 0.9
+                    </div>
+                    
+                    
+                    
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-12">
+            <p>
+            This page hosts a formal specification of Reolink PAK firmware update
+            using <a href="//kaitai.io">Kaitai Struct</a>. This
+            specification can be automatically translated into a
+            variety of programming languages to get a parsing library.
+            </p>
+
+            <ul class="nav nav-pills">
+                
+                
+                <li class="active">
+                
+                <a href="index.html" title="Reolink PAK firmware update parsing Overview library">Overview</a></li>
+                
+                
+                <li>
+                
+                <a href="cpp_stl_11.html" title="Reolink PAK firmware update parsing C++11/STL library">C++11/STL</a></li>
+                
+                
+                <li>
+                
+                <a href="cpp_stl_98.html" title="Reolink PAK firmware update parsing C++98/STL library">C++98/STL</a></li>
+                
+                
+                <li>
+                
+                <a href="csharp.html" title="Reolink PAK firmware update parsing C# library">C#</a></li>
+                
+                
+                <li>
+                
+                <a href="go.html" title="Reolink PAK firmware update parsing Go library">Go</a></li>
+                
+                
+                <li>
+                
+                <a href="graphviz.html" title="Reolink PAK firmware update parsing Graphviz library">Graphviz</a></li>
+                
+                
+                <li>
+                
+                <a href="java.html" title="Reolink PAK firmware update parsing Java library">Java</a></li>
+                
+                
+                <li>
+                
+                <a href="java-write.html" title="Reolink PAK firmware update parsing Java (read-write) library">Java (read-write)</a></li>
+                
+                
+                <li>
+                
+                <a href="javascript.html" title="Reolink PAK firmware update parsing JavaScript library">JavaScript</a></li>
+                
+                
+                <li>
+                
+                <a href="lua.html" title="Reolink PAK firmware update parsing Lua library">Lua</a></li>
+                
+                
+                <li>
+                
+                <a href="perl.html" title="Reolink PAK firmware update parsing Perl library">Perl</a></li>
+                
+                
+                <li>
+                
+                <a href="php.html" title="Reolink PAK firmware update parsing PHP library">PHP</a></li>
+                
+                
+                <li>
+                
+                <a href="python.html" title="Reolink PAK firmware update parsing Python library">Python</a></li>
+                
+                
+                <li>
+                
+                <a href="python-write.html" title="Reolink PAK firmware update parsing Python (read-write) library">Python (read-write)</a></li>
+                
+                
+                <li>
+                
+                <a href="ruby.html" title="Reolink PAK firmware update parsing Ruby library">Ruby</a></li>
+                
+                
+                <li>
+                
+                <a href="rust.html" title="Reolink PAK firmware update parsing Rust library">Rust</a></li>
+                
+            </ul>
+            </div>
+        </div>
+    </div>
+</section>
+<section id="format-diagram" class="format">
+    <div class="container">
+        <h2>Block diagram</h2>
+        <a href="reolink_pak.svg">
+            <img class="diagram-img" src="reolink_pak.svg" />
+        </a>
+    </div>
+</section>
+
+<section id="format-ksy" class="format">
+    <div class="container">
+        <h2>Format specification in Kaitai Struct YAML</h2>
+
+        <div class="highlight"><pre><span></span><span class="nt">meta</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">reolink_pak</span>
+<span class="w">  </span><span class="nt">title</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Reolink PAK firmware update</span>
+<span class="w">  </span><span class="nt">application</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Reolink IP cameras, NVRs and home hubs</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pakler</span>
+<span class="w">  </span><span class="nt">file-extension</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pak</span>
+<span class="w">  </span><span class="nt">license</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">MIT</span>
+<span class="w">  </span><span class="nt">ks-version</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;0.9&#39;</span>
+<span class="w">  </span><span class="nt">encoding</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ASCII</span>
+<span class="w">  </span><span class="nt">endian</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">le</span>
+<span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">  </span><span class="no">A **Reolink PAK** file is a firmware update for Reolink IP cameras, NVRs and</span>
+<span class="w">  </span><span class="no">home hubs. It contains images of flash partitions, such as a boot loader, a</span>
+<span class="w">  </span><span class="no">kernel and file systems. The section table says where each image is in the</span>
+<span class="w">  </span><span class="no">file, and the partition table says where it goes on the device.</span>
+
+<span class="w">  </span><span class="no">This Kaitai Struct implementation requires each non-empty section to have</span>
+<span class="w">  </span><span class="no">the same name as the partition with the same index. For empty sections, it</span>
+<span class="w">  </span><span class="no">doesn&#39;t compare the names, because in all known files they have no name,</span>
+<span class="w">  </span><span class="no">while most of their partitions have one (such as `NOUSE`). As far as we</span>
+<span class="w">  </span><span class="no">know, Reolink&#39;s updater checks the names too, but if they differ, it only</span>
+<span class="w">  </span><span class="no">skips writing the partition instead of rejecting the file.</span>
+
+<span class="w">  </span><span class="no">There are two variants, with 32-bit or 64-bit fields in the header and the</span>
+<span class="w">  </span><span class="no">section table (see `is_64`). The partition table is the same in both. Files</span>
+<span class="w">  </span><span class="no">of either variant start with `13 59 72 32` or `23 59 72 32` (see `magic`).</span>
+
+<span class="w">  </span><span class="no">&quot;Known files&quot; in the `doc`s of this Kaitai Struct implementation are the 723</span>
+<span class="w">  </span><span class="no">different PAK files examined for it in December 2026:</span>
+
+<span class="w">  </span><span class="no">* 719 PAK files: all those that the links in</span>
+<span class="w">    </span><span class="no">[reolink-fw-archive 2026.11.04](https://github.com/AT0myks/reolink-fw-archive/blob/15eb44c3c9d6b904f0f83e6787a106096832a709/pak_info.json)</span>
+<span class="w">    </span><span class="no">lead to, except those available only after a login or on Google Drive,</span>
+<span class="w">    </span><span class="no">MediaFire or Dropbox,</span>
+<span class="w">  </span><span class="no">* the 3 PAK files in</span>
+<span class="w">    </span><span class="no">[platima/reolink-firmwares](https://github.com/platima/reolink-firmwares/tree/6038642749f0d69edfb4dc02ab252421c497f298)</span>
+<span class="w">    </span><span class="no">that reolink-fw-archive doesn&#39;t list,</span>
+<span class="w">  </span><span class="no">* the Swann NVR8-7400 firmware from</span>
+<span class="w">    </span><span class="no">[a discussion in reolink-fw-archive](https://github.com/AT0myks/reolink-fw-archive/discussions/17).</span>
+
+<span class="w">  </span><span class="no">The links in reolink-fw-archive also lead to 112 `.paks` files, which have</span>
+<span class="w">  </span><span class="no">a different format and aren&#39;t counted.</span>
+
+<span class="w">  </span><span class="no">The statements in the `doc`s about known files can be checked with just the</span>
+<span class="w">  </span><span class="no">size and the first 4 KiB of each file, which contain the header and both</span>
+<span class="w">  </span><span class="no">tables. The Reolink model names in the `doc`s are as in `pak_info.json` of</span>
+<span class="w">  </span><span class="no">reolink-fw-archive.</span>
+
+<span class="w">  </span><span class="no">Some devices of the brand Swann use the same format.</span>
+<span class="w">  </span><span class="no">[pakler](https://github.com/vmallet/pakler/blob/62dc878ff06326c8a92febbbcf2c15ea0d7db62d/README.md?plain=1#L3-L4)</span>
+<span class="w">  </span><span class="no">is made for &quot;`.pak` firmware files used by Swann and Reolink devices&quot;, and</span>
+<span class="w">  </span><span class="no">the Swann NVR8-7400 firmware among the known files is a 32-bit PAK file.</span>
+<span class="nt">doc-ref</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://github.com/vmallet/pakler/blob/62dc878ff06326c8a92febbbcf2c15ea0d7db62d/pakler/structure.py#L37-L146</span>
+<span class="nt">seq</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">magic</span>
+<span class="w">    </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span>
+<span class="w">    </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">      </span><span class="c1"># https://github.com/vmallet/pakler/blob/62dc878ff06326c8a92febbbcf2c15ea0d7db62d/pakler/__init__.py#L31-L34</span>
+<span class="w">      </span><span class="nt">any-of</span><span class="p">:</span>
+<span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&#39;[0x13,</span><span class="nv"> </span><span class="s">0x59,</span><span class="nv"> </span><span class="s">0x72,</span><span class="nv"> </span><span class="s">0x32]&#39;</span>
+<span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&#39;[0x23,</span><span class="nv"> </span><span class="s">0x59,</span><span class="nv"> </span><span class="s">0x72,</span><span class="nv"> </span><span class="s">0x32]&#39;</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">      </span><span class="no">Most known files start with `13 59 72 32`. Files with `23 59 72 32` have</span>
+<span class="w">      </span><span class="no">the same layout. Reolink&#39;s updater accepts only one of the two, depending</span>
+<span class="w">      </span><span class="no">on one of its arguments (see `is_offline_fw`).</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">header</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">switch-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">is_64</span>
+<span class="w">      </span><span class="nt">cases</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">true</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">header64</span>
+<span class="w">        </span><span class="nt">_</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">header32</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sections</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;section(_index</span><span class="nv"> </span><span class="s">!=</span><span class="nv"> </span><span class="s">0</span><span class="nv"> </span><span class="s">?</span><span class="nv"> </span><span class="s">sections[_index</span><span class="nv"> </span><span class="s">-</span><span class="nv"> </span><span class="s">1].ofs_end</span><span class="nv"> </span><span class="s">:</span><span class="nv"> </span><span class="s">ofs_section_data)&#39;</span>
+<span class="w">    </span><span class="nt">repeat</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">expr</span>
+<span class="w">    </span><span class="nt">repeat-expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">num_sections</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">partitions</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">partition(sections[_index].name, sections[_index].len_section)</span>
+<span class="w">    </span><span class="nt">repeat</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">expr</span>
+<span class="w">    </span><span class="nt">repeat-expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">num_sections</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">padding</span>
+<span class="w">    </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ofs_section_data - _io.pos</span>
+<span class="w">    </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">is_64</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">      </span><span class="no">In 64-bit files, padding to an offset that is a multiple of 8: 4 bytes if</span>
+<span class="w">      </span><span class="no">the number of sections is odd, otherwise none. Its bytes are zero in all</span>
+<span class="w">      </span><span class="no">known files.</span>
+<span class="nt">instances</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">is_offline_fw</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">magic == [0x23, 0x59, 0x72, 0x32]</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">      </span><span class="no">Whether the file starts with `23 59 72 32` instead of `13 59 72 32`.</span>
+
+<span class="w">      </span><span class="no">Reolink&#39;s updater `update` takes an argument that its usage message calls</span>
+<span class="w">      </span><span class="no">`offline_fw`. If this argument isn&#39;t 0, `update` accepts only files with</span>
+<span class="w">      </span><span class="no">`23 59 72 32`, and otherwise only files with `13 59 72 32`. As far as we</span>
+<span class="w">      </span><span class="no">know, `offline_fw` is 1 on devices whose firmware has the setting</span>
+<span class="w">      </span><span class="no">`offline_product=&quot;1&quot;` in its configuration file `dvr.xml`, and 0 on all</span>
+<span class="w">      </span><span class="no">others.</span>
+
+<span class="w">      </span><span class="no">Known files with `23 59 72 32` are for models such as &quot;Duo Series P750&quot;,</span>
+<span class="w">      </span><span class="no">which runs on the same hardware as &quot;Reolink Duo 3 PoE&quot; (whose files have</span>
+<span class="w">      </span><span class="no">`13 59 72 32`). These are probably the models sold in brick-and-mortar</span>
+<span class="w">      </span><span class="no">retail stores, hence &quot;offline&quot;.</span>
+<span class="w">  </span><span class="nt">is_64</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">header_crc32 == 0</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">      </span><span class="no">True for 64-bit files, recognized by the four zero bytes at offset 4</span>
+<span class="w">      </span><span class="no">(`&lt;header64&gt;.magic_high`). In 32-bit files, these bytes are</span>
+<span class="w">      </span><span class="no">`&lt;header32&gt;.crc32`, so a 32-bit file whose CRC is 0 would be taken for a</span>
+<span class="w">      </span><span class="no">64-bit file. The chance that the CRC of a file is 0 is about 1 in 4.3</span>
+<span class="w">      </span><span class="no">billion (`2**32`).</span>
+<span class="w">  </span><span class="nt">num_sections</span><span class="p">:</span>
+<span class="w">    </span><span class="c1"># A section entry has 72 bytes in 64-bit files and 64 bytes in 32-bit</span>
+<span class="w">    </span><span class="c1"># files. KSC can&#39;t derive `sizeof&lt;section&gt;`, because the sizes of its</span>
+<span class="w">    </span><span class="c1"># fields depend on `is_64`.</span>
+<span class="w">    </span><span class="c1"># The 4 bytes of `padding`, if any, don&#39;t change the result of the</span>
+<span class="w">    </span><span class="c1"># integer division.</span>
+<span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">      </span><span class="no">(</span>
+<span class="w">        </span><span class="no">(ofs_first_section - ofs_sections) /</span>
+<span class="w">        </span><span class="no">((is_64 ? 72 : 64) + sizeof&lt;partition&gt;)</span>
+<span class="w">      </span><span class="no">).as&lt;u8&gt;</span>
+<span class="w">    </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1333</span><span class="w"> </span><span class="c1"># the cast can be removed once this is resolved</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">      </span><span class="no">The number of entries in each of the two tables, from 7 to 15 in known</span>
+<span class="w">      </span><span class="no">files.</span>
+
+<span class="w">      </span><span class="no">The number isn&#39;t stored in the file. As far as we know, Reolink&#39;s updater</span>
+<span class="w">      </span><span class="no">on each device has it built in and always reads that many entries of each</span>
+<span class="w">      </span><span class="no">table.</span>
+
+<span class="w">      </span><span class="no">This Kaitai Struct implementation derives the number from the</span>
+<span class="w">      </span><span class="no">`ofs_section` of the first section (`ofs_first_section`), so the first</span>
+<span class="w">      </span><span class="no">section must start right after the tables (and `padding`). In all known</span>
+<span class="w">      </span><span class="no">files, the first section starts there and isn&#39;t empty.</span>
+<span class="w">  </span><span class="nt">len_file</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sections.last.ofs_end</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">      </span><span class="no">The expected file size, computed from the section table: the end of the</span>
+<span class="w">      </span><span class="no">last non-empty section. All known files have exactly this size.</span>
+
+<span class="w">      </span><span class="no">This Kaitai Struct implementation stops parsing after the tables (and</span>
+<span class="w">      </span><span class="no">`padding`) and reads the data of each section (`&lt;section&gt;.section`)</span>
+<span class="w">      </span><span class="no">lazily, i.e. only on demand. Without reading the data, you can use this</span>
+<span class="w">      </span><span class="no">expected file size to check whether the file has been truncated, to</span>
+<span class="w">      </span><span class="no">carve the file out of a larger one, etc.</span>
+<span class="w">  </span><span class="nt">header_crc32</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">pos</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u4</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">      </span><span class="no">The 4 bytes at offset 4 as an integer, read before `header` so that</span>
+<span class="w">      </span><span class="no">`is_64` can tell 32-bit and 64-bit files apart. These bytes are</span>
+<span class="w">      </span><span class="no">`&lt;header32&gt;.crc32` in 32-bit files and `&lt;header64&gt;.magic_high` in 64-bit</span>
+<span class="w">      </span><span class="no">files.</span>
+<span class="w">  </span><span class="nt">ofs_sections</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;magic._sizeof</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">(is_64</span><span class="nv"> </span><span class="s">?</span><span class="nv"> </span><span class="s">sizeof&lt;header64&gt;</span><span class="nv"> </span><span class="s">:</span><span class="nv"> </span><span class="s">sizeof&lt;header32&gt;)&#39;</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">      </span><span class="no">The offset where the section table (`sections`) starts, after `magic`</span>
+<span class="w">      </span><span class="no">and `header`.</span>
+<span class="w">  </span><span class="nt">ofs_first_section</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">pos</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ofs_sections + 32 + 24</span>
+<span class="w">    </span><span class="nt">type</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">switch-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">is_64</span>
+<span class="w">      </span><span class="nt">cases</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">true</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u8</span>
+<span class="w">        </span><span class="nt">_</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u4</span>
+<span class="w">    </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">min</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;ofs_sections</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">(is_64</span><span class="nv"> </span><span class="s">?</span><span class="nv"> </span><span class="s">72</span><span class="nv"> </span><span class="s">:</span><span class="nv"> </span><span class="s">64)</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">sizeof&lt;partition&gt;&#39;</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">      </span><span class="no">The `ofs_section` of the first entry in `sections`. In the entry, it</span>
+<span class="w">      </span><span class="no">comes after `name` (32 bytes) and `version` (24 bytes).</span>
+
+<span class="w">      </span><span class="no">There must be room for at least one entry of each table between `header`</span>
+<span class="w">      </span><span class="no">and the first section. Otherwise, `num_sections` would be below 1, and</span>
+<span class="w">      </span><span class="no">such data isn&#39;t a PAK file.</span>
+<span class="w">  </span><span class="nt">ofs_section_data</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">      </span><span class="no">(</span>
+<span class="w">        </span><span class="no">ofs_sections +</span>
+<span class="w">        </span><span class="no">(</span>
+<span class="w">          </span><span class="no">is_64</span>
+<span class="w">            </span><span class="no">? (72 + sizeof&lt;partition&gt;) * num_sections + 4 * (num_sections % 2)</span>
+<span class="w">            </span><span class="no">: (64 + sizeof&lt;partition&gt;) * num_sections</span>
+<span class="w">        </span><span class="no">)</span>
+<span class="w">      </span><span class="no">).as&lt;u8&gt;</span>
+<span class="w">    </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1333</span><span class="w"> </span><span class="c1"># the cast can be removed once this is resolved</span>
+<span class="w">    </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">      </span><span class="no">The offset where the first non-empty section must start, right after the</span>
+<span class="w">      </span><span class="no">tables and `padding`.</span>
+<span class="nt">types</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">header32</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">-webide-representation</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;board</span><span class="nv"> </span><span class="s">type</span><span class="nv"> </span><span class="s">{board_type}&#39;</span>
+<span class="w">    </span><span class="nt">seq</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">crc32</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u4</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">A CRC-32 like zlib&#39;s, but with the initial value 0 and no final XOR.</span>
+<span class="w">          </span><span class="no">In Python, it&#39;s `zlib.crc32(data, 0xffffffff) ^ 0xffffffff`, because</span>
+<span class="w">          </span><span class="no">`zlib.crc32` inverts both its `value` argument and its result. In</span>
+<span class="w">          </span><span class="no">this expression, `data` consists of, in this order:</span>
+
+<span class="w">          </span><span class="no">1. the bytes from `ofs_section_data` to the end of the file (to</span>
+<span class="w">             </span><span class="no">`len_file` in all known files),</span>
+<span class="w">          </span><span class="no">2. the bytes `02 00 00 00` in place of `type`, `board_type` and</span>
+<span class="w">             </span><span class="no">`reserved`,</span>
+<span class="w">          </span><span class="no">3. the section table, from the start of `sections` to the start of</span>
+<span class="w">             </span><span class="no">`partitions`.</span>
+
+<span class="w">          </span><span class="no">It doesn&#39;t cover `magic`, `crc32`, the stored values of `type`,</span>
+<span class="w">          </span><span class="no">`board_type` and `reserved`, or the partition table.</span>
+
+<span class="w">          </span><span class="no">Instead of `02 00 00 00`,</span>
+<span class="w">          </span><span class="no">[the unpacker in hn/reolink-camera](https://github.com/hn/reolink-camera/blob/c21a26aed2b1544a55d214be4417a640ef8116f9/unpack-novatek-firmware.pl#L115-L126)</span>
+<span class="w">          </span><span class="no">hashes the stored `type` and `reserved`, with a zero byte in place of</span>
+<span class="w">          </span><span class="no">`board_type`. This gives the same CRC, because `type` is 2 and</span>
+<span class="w">          </span><span class="no">`reserved` is zero in all known files.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">type</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u1</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">Its value is 2 in all known files. As far as we know, Reolink&#39;s</span>
+<span class="w">          </span><span class="no">updater doesn&#39;t check it.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">board_type</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u1</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">The board type of the devices that the file is for. As far as we</span>
+<span class="w">          </span><span class="no">know, Reolink&#39;s updater rejects the file unless this is 1 or the</span>
+<span class="w">          </span><span class="no">device&#39;s board type, which is built into the updater. No known file</span>
+<span class="w">          </span><span class="no">has the value 1.</span>
+
+<span class="w">          </span><span class="no">This number isn&#39;t the `board_type` in `pak_info.json` of</span>
+<span class="w">          </span><span class="no">reolink-fw-archive, a string such as `IPC_51516M5M`. The two don&#39;t</span>
+<span class="w">          </span><span class="no">correspond one to one: files with different strings there can have</span>
+<span class="w">          </span><span class="no">the same number here, and files with the same string there can have</span>
+<span class="w">          </span><span class="no">different numbers here.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">reserved</span>
+<span class="w">        </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">These bytes are zero in all known files. As far as we know,</span>
+<span class="w">          </span><span class="no">Reolink&#39;s updater doesn&#39;t check them.</span>
+<span class="w">  </span><span class="nt">header64</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">-webide-representation</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;board</span><span class="nv"> </span><span class="s">type</span><span class="nv"> </span><span class="s">{board_type}&#39;</span>
+<span class="w">    </span><span class="nt">seq</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">magic_high</span>
+<span class="w">        </span><span class="nt">contents</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0x00</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0x00</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0x00</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0x00</span><span class="p p-Indicator">]</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">Four zero bytes, by which the value instance `is_64` recognizes</span>
+<span class="w">          </span><span class="no">64-bit files.</span>
+<span class="w">          </span><span class="no">[pakler](https://github.com/vmallet/pakler/blob/62dc878ff06326c8a92febbbcf2c15ea0d7db62d/pakler/structure.py#L60-L65)</span>
+<span class="w">          </span><span class="no">reads `magic` and these four bytes as the low and high halves of one</span>
+<span class="w">          </span><span class="no">64-bit little-endian magic.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">crc32</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u4</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">Like `&lt;header32&gt;.crc32`, except that `type`, `board_type` and</span>
+<span class="w">          </span><span class="no">`reserved` together have 8 bytes here, so the CRC is computed with</span>
+<span class="w">          </span><span class="no">the 8 bytes `02 00 00 00 00 00 00 00` in their place. It doesn&#39;t</span>
+<span class="w">          </span><span class="no">cover `magic_high`, `crc32_high` or `padding` either.</span>
+
+<span class="w">          </span><span class="no">[pakler](https://github.com/vmallet/pakler/blob/62dc878ff06326c8a92febbbcf2c15ea0d7db62d/pakler/__init__.py#L115-L116)</span>
+<span class="w">          </span><span class="no">hashes `02 00 00 00` instead of `02 00 00 00 00 00 00 00`, so the</span>
+<span class="w">          </span><span class="no">CRC that it computes for a 64-bit file doesn&#39;t match `crc32`.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">crc32_high</span>
+<span class="w">        </span><span class="nt">contents</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">0x00</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0x00</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0x00</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">0x00</span><span class="p p-Indicator">]</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">The upper half of the 8-byte CRC field, after `crc32`. As far as we</span>
+<span class="w">          </span><span class="no">know, Reolink&#39;s updater compares all 8 bytes with the 32-bit CRC, so</span>
+<span class="w">          </span><span class="no">these four bytes must be zero, as they are in all known files.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">type</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u1</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Like `&lt;header32&gt;.type`.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">board_type</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u1</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Like `&lt;header32&gt;.board_type`.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">reserved</span>
+<span class="w">        </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">6</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Like `&lt;header32&gt;.reserved`.</span>
+<span class="w">  </span><span class="nt">section</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">-webide-representation</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;{name}</span><span class="nv"> </span><span class="s">({len_section}</span><span class="nv"> </span><span class="s">bytes</span><span class="nv"> </span><span class="s">at</span><span class="nv"> </span><span class="s">{ofs_section})&#39;</span>
+<span class="w">    </span><span class="nt">params</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">prev_ofs_end</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u8</span>
+<span class="w">    </span><span class="nt">seq</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">name</span>
+<span class="w">        </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">32</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">strz</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">version</span>
+<span class="w">        </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">24</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">strz</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">In known files, it&#39;s an empty string in empty sections and</span>
+<span class="w">          </span><span class="no">`v1.0.0.1` or `v1.0.0.0` in most others, so it isn&#39;t the version of</span>
+<span class="w">          </span><span class="no">the firmware. Most of the exceptions, such as `v1.0.0.30`, are in</span>
+<span class="w">          </span><span class="no">sections of the partition `ptzmcu`.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ofs_section</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">switch-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_root.is_64</span>
+<span class="w">          </span><span class="nt">cases</span><span class="p">:</span>
+<span class="w">            </span><span class="nt">true</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u8</span>
+<span class="w">            </span><span class="nt">_</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u4</span>
+<span class="w">        </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">any-of</span><span class="p">:</span>
+<span class="w">            </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">prev_ofs_end</span>
+<span class="w">            </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">A non-empty section must start where the previous non-empty section</span>
+<span class="w">          </span><span class="no">ends. The first non-empty section must start at `ofs_section_data`,</span>
+<span class="w">          </span><span class="no">right after the tables and `padding`. An empty section must have</span>
+<span class="w">          </span><span class="no">either the `ofs_section` that a non-empty section in its place would</span>
+<span class="w">          </span><span class="no">have, or 0. Both occur in known files, but never in the same file.</span>
+<span class="w">          </span><span class="no">The first section can&#39;t have the offset 0 even if it is empty (see</span>
+<span class="w">          </span><span class="no">`ofs_first_section`).</span>
+
+<span class="w">          </span><span class="no">[pakler](https://github.com/vmallet/pakler/blob/62dc878ff06326c8a92febbbcf2c15ea0d7db62d/pakler/__init__.py#L125-L127)</span>
+<span class="w">          </span><span class="no">reads each section from its `ofs_section` without such checks, so it</span>
+<span class="w">          </span><span class="no">would accept files with gaps between sections, overlapping sections or</span>
+<span class="w">          </span><span class="no">sections in another order, but no such file is known.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">len_section</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">switch-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_root.is_64</span>
+<span class="w">          </span><span class="nt">cases</span><span class="p">:</span>
+<span class="w">            </span><span class="nt">true</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u8</span>
+<span class="w">            </span><span class="nt">_</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u4</span>
+<span class="w">        </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_ == 0 or ofs_section != 0</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">A section with `len_section` 0 is empty. A non-empty section can&#39;t</span>
+<span class="w">          </span><span class="no">start at offset 0, where `magic` is.</span>
+<span class="w">    </span><span class="nt">instances</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">section</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">io</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">_root._io</span>
+<span class="w">        </span><span class="nt">pos</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ofs_section</span>
+<span class="w">        </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">len_section</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">The data of the section, for the partition with the same index.</span>
+<span class="w">      </span><span class="nt">ofs_end</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;len_section</span><span class="nv"> </span><span class="s">!=</span><span class="nv"> </span><span class="s">0</span><span class="nv"> </span><span class="s">?</span><span class="nv"> </span><span class="s">(ofs_section</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">len_section).as&lt;u8&gt;</span><span class="nv"> </span><span class="s">:</span><span class="nv"> </span><span class="s">prev_ofs_end&#39;</span>
+<span class="w">        </span><span class="nt">-affected-by</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1333</span><span class="w"> </span><span class="c1"># the cast can be removed once this is resolved</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">The offset where the next non-empty section must start: the end of</span>
+<span class="w">          </span><span class="no">this section, or `prev_ofs_end` if this section is empty.</span>
+<span class="w">  </span><span class="nt">partition</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">-webide-representation</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;{name}</span><span class="nv"> </span><span class="s">({len_partition}</span><span class="nv"> </span><span class="s">bytes,</span><span class="nv"> </span><span class="s">start</span><span class="nv"> </span><span class="s">address</span><span class="nv"> </span><span class="s">{start_address})&#39;</span>
+<span class="w">    </span><span class="nt">params</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">section_name</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">str</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">len_section</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u8</span>
+<span class="w">    </span><span class="nt">seq</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">name</span>
+<span class="w">        </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">32</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">strz</span>
+<span class="w">        </span><span class="nt">valid</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">len_section == 0 or _ == section_name</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ofs_partition</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u4</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">An offset on the device, equal to `start_address` in all known files</span>
+<span class="w">          </span><span class="no">except 15. In these, `ofs_partition` and `start_address` differ only</span>
+<span class="w">          </span><span class="no">for the partition `para`, whose section is empty. As far as we know,</span>
+<span class="w">          </span><span class="no">Reolink&#39;s updater writes the data at `start_address` and only prints</span>
+<span class="w">          </span><span class="no">`ofs_partition`.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mtd</span>
+<span class="w">        </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">32</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">strz</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">The path of an MTD device, such as `/dev/mtd12`, or an empty string.</span>
+<span class="w">          </span><span class="no">As far as we know, Reolink&#39;s updater falls back to this device if its</span>
+<span class="w">          </span><span class="no">own search finds no MTD device (see `start_address`).</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">start_address</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u4</span>
+<span class="w">        </span><span class="nt">doc</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">As far as we know, Reolink&#39;s updater writes the data of the section</span>
+<span class="w">          </span><span class="no">with the same index as this partition at this offset in the largest</span>
+<span class="w">          </span><span class="no">MTD device that it finds. If it finds none, it uses the MTD device</span>
+<span class="w">          </span><span class="no">`mtd`.</span>
+
+<span class="w">          </span><span class="no">The partition `ptzmcu` is an exception: as far as we know, the</span>
+<span class="w">          </span><span class="no">updater doesn&#39;t write its section, but waits for another program to</span>
+<span class="w">          </span><span class="no">update the microcontroller of the pan-tilt-zoom (PTZ) unit. In all</span>
+<span class="w">          </span><span class="no">422 known files with a partition `ptzmcu`, its `start_address` is</span>
+<span class="w">          </span><span class="no">0xFFFFFFFF, including the 42 where its section isn&#39;t empty.</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">len_partition</span>
+<span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u4</span>
+</pre></div>
+    </div>
+</section>
+
+    <footer id="main-footer">
+        <div class="container">
+            &copy; 2015&ndash;2026 Kaitai Project and <a href="https://github.com/kaitai-io/kaitai_struct_formats/graphs/contributors">format repo contributors</a>
+
+            <h3>Contacts</h3>
+
+            <div class="row">
+                <div class="col-sm-4">
+                    <i class="fa fa-fw fa-2x fa-github"></i> <a href="https://github.com/kaitai-io/kaitai_struct">GitHub</a>
+                </div>
+                <div class="col-sm-4">
+                    <i class="fa fa-fw fa-2x fa-twitter"></i> <a href="https://twitter.com/kaitai_io">@kaitai_io</a>
+                </div>
+                <div class="col-sm-4">
+                    Gitter: <a href="https://gitter.im/kaitai_struct/Lobby">kaitai_struct</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+  <script src="//kaitai.io/js/jquery-1.12.3.min.js"></script>
+  <script src="//kaitai.io/js/bootstrap.min.js"></script>
+</body>
+</html>
