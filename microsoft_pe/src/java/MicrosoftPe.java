@@ -327,12 +327,14 @@ public class MicrosoftPe extends KaitaiStruct {
             LOONGARCH64(25188),
             AMD64(34404),
             M32R(36929),
+            ARM64EC(42561),
+            ARM64X(42574),
             ARM64(43620);
 
             private final long id;
             MachineType(long id) { this.id = id; }
             public long id() { return id; }
-            private static final Map<Long, MachineType> byId = new HashMap<Long, MachineType>(29);
+            private static final Map<Long, MachineType> byId = new HashMap<Long, MachineType>(31);
             static {
                 for (MachineType e : MachineType.values())
                     byId.put(e.id(), e);

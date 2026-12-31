@@ -139,6 +139,8 @@ class UefiTe < Kaitai::Struct::Struct
       25188 => :machine_type_loongarch64,
       34404 => :machine_type_amd64,
       36929 => :machine_type_m32r,
+      42561 => :machine_type_arm64ec,
+      42574 => :machine_type_arm64x,
       43620 => :machine_type_arm64,
     }
     I__MACHINE_TYPE = MACHINE_TYPE.invert

@@ -136,6 +136,8 @@ const std::set<uefi_te_t::te_header_t::machine_type_t> uefi_te_t::te_header_t::_
     uefi_te_t::te_header_t::MACHINE_TYPE_LOONGARCH64,
     uefi_te_t::te_header_t::MACHINE_TYPE_AMD64,
     uefi_te_t::te_header_t::MACHINE_TYPE_M32R,
+    uefi_te_t::te_header_t::MACHINE_TYPE_ARM64EC,
+    uefi_te_t::te_header_t::MACHINE_TYPE_ARM64X,
     uefi_te_t::te_header_t::MACHINE_TYPE_ARM64,
 };
 bool uefi_te_t::te_header_t::_is_defined_machine_type_t(uefi_te_t::te_header_t::machine_type_t v) {

@@ -146,6 +146,8 @@ var UefiTe = (function() {
       LOONGARCH64: 25188,
       AMD64: 34404,
       M32R: 36929,
+      ARM64EC: 42561,
+      ARM64X: 42574,
       ARM64: 43620,
 
       0: "UNKNOWN",
@@ -176,6 +178,8 @@ var UefiTe = (function() {
       25188: "LOONGARCH64",
       34404: "AMD64",
       36929: "M32R",
+      42561: "ARM64EC",
+      42574: "ARM64X",
       43620: "ARM64",
     });
 

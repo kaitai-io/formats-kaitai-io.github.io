@@ -324,11 +324,21 @@ namespace UefiTe\TeHeader {
         const M32R = 36929;
 
         /**
+         * ABI that enables interoperability between native ARM64 and emulated x64 code.
+         */
+        const ARM64EC = 42561;
+
+        /**
+         * Binary format that allows both native ARM64 and ARM64EC code to coexist in the same file.
+         */
+        const ARM64X = 42574;
+
+        /**
          * ARM64 little endian
          */
         const ARM64 = 43620;
 
-        private const _VALUES = [0 => true, 332 => true, 358 => true, 361 => true, 388 => true, 418 => true, 419 => true, 422 => true, 424 => true, 448 => true, 450 => true, 452 => true, 467 => true, 496 => true, 497 => true, 512 => true, 614 => true, 644 => true, 870 => true, 1126 => true, 3772 => true, 20530 => true, 20580 => true, 20776 => true, 25138 => true, 25188 => true, 34404 => true, 36929 => true, 43620 => true];
+        private const _VALUES = [0 => true, 332 => true, 358 => true, 361 => true, 388 => true, 418 => true, 419 => true, 422 => true, 424 => true, 448 => true, 450 => true, 452 => true, 467 => true, 496 => true, 497 => true, 512 => true, 614 => true, 644 => true, 870 => true, 1126 => true, 3772 => true, 20530 => true, 20580 => true, 20776 => true, 25138 => true, 25188 => true, 34404 => true, 36929 => true, 42561 => true, 42574 => true, 43620 => true];
 
         public static function isDefined(int $v): bool {
             return isset(self::_VALUES[$v]);

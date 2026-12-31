@@ -423,9 +423,11 @@ const (
 	MicrosoftPe_CoffHeader_MachineType__Loongarch64 MicrosoftPe_CoffHeader_MachineType = 25188
 	MicrosoftPe_CoffHeader_MachineType__Amd64 MicrosoftPe_CoffHeader_MachineType = 34404
 	MicrosoftPe_CoffHeader_MachineType__M32r MicrosoftPe_CoffHeader_MachineType = 36929
+	MicrosoftPe_CoffHeader_MachineType__Arm64ec MicrosoftPe_CoffHeader_MachineType = 42561
+	MicrosoftPe_CoffHeader_MachineType__Arm64x MicrosoftPe_CoffHeader_MachineType = 42574
 	MicrosoftPe_CoffHeader_MachineType__Arm64 MicrosoftPe_CoffHeader_MachineType = 43620
 )
-var values_MicrosoftPe_CoffHeader_MachineType = map[MicrosoftPe_CoffHeader_MachineType]struct{}{0: {}, 332: {}, 358: {}, 361: {}, 388: {}, 418: {}, 419: {}, 422: {}, 424: {}, 448: {}, 450: {}, 452: {}, 467: {}, 496: {}, 497: {}, 512: {}, 614: {}, 644: {}, 870: {}, 1126: {}, 3772: {}, 20530: {}, 20580: {}, 20776: {}, 25138: {}, 25188: {}, 34404: {}, 36929: {}, 43620: {}}
+var values_MicrosoftPe_CoffHeader_MachineType = map[MicrosoftPe_CoffHeader_MachineType]struct{}{0: {}, 332: {}, 358: {}, 361: {}, 388: {}, 418: {}, 419: {}, 422: {}, 424: {}, 448: {}, 450: {}, 452: {}, 467: {}, 496: {}, 497: {}, 512: {}, 614: {}, 644: {}, 870: {}, 1126: {}, 3772: {}, 20530: {}, 20580: {}, 20776: {}, 25138: {}, 25188: {}, 34404: {}, 36929: {}, 42561: {}, 42574: {}, 43620: {}}
 func (v MicrosoftPe_CoffHeader_MachineType) isDefined() bool {
 	_, ok := values_MicrosoftPe_CoffHeader_MachineType[v]
 	return ok

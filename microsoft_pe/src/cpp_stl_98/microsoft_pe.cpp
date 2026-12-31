@@ -258,6 +258,8 @@ std::set<microsoft_pe_t::coff_header_t::machine_type_t> microsoft_pe_t::coff_hea
     _t.insert(microsoft_pe_t::coff_header_t::MACHINE_TYPE_LOONGARCH64);
     _t.insert(microsoft_pe_t::coff_header_t::MACHINE_TYPE_AMD64);
     _t.insert(microsoft_pe_t::coff_header_t::MACHINE_TYPE_M32R);
+    _t.insert(microsoft_pe_t::coff_header_t::MACHINE_TYPE_ARM64EC);
+    _t.insert(microsoft_pe_t::coff_header_t::MACHINE_TYPE_ARM64X);
     _t.insert(microsoft_pe_t::coff_header_t::MACHINE_TYPE_ARM64);
     return _t;
 }

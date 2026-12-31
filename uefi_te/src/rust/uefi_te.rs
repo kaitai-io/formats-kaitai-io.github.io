@@ -569,6 +569,16 @@ pub enum UefiTe_TeHeader_MachineType {
     M32r,
 
     /**
+     * ABI that enables interoperability between native ARM64 and emulated x64 code.
+     */
+    Arm64ec,
+
+    /**
+     * Binary format that allows both native ARM64 and ARM64EC code to coexist in the same file.
+     */
+    Arm64x,
+
+    /**
      * ARM64 little endian
      */
     Arm64,
@@ -607,6 +617,8 @@ impl TryFrom<i64> for UefiTe_TeHeader_MachineType {
             25188 => Ok(UefiTe_TeHeader_MachineType::Loongarch64),
             34404 => Ok(UefiTe_TeHeader_MachineType::Amd64),
             36929 => Ok(UefiTe_TeHeader_MachineType::M32r),
+            42561 => Ok(UefiTe_TeHeader_MachineType::Arm64ec),
+            42574 => Ok(UefiTe_TeHeader_MachineType::Arm64x),
             43620 => Ok(UefiTe_TeHeader_MachineType::Arm64),
             _ => Ok(UefiTe_TeHeader_MachineType::Unknown(flag)),
         }
@@ -644,6 +656,8 @@ impl From<&UefiTe_TeHeader_MachineType> for i64 {
             UefiTe_TeHeader_MachineType::Loongarch64 => 25188,
             UefiTe_TeHeader_MachineType::Amd64 => 34404,
             UefiTe_TeHeader_MachineType::M32r => 36929,
+            UefiTe_TeHeader_MachineType::Arm64ec => 42561,
+            UefiTe_TeHeader_MachineType::Arm64x => 42574,
             UefiTe_TeHeader_MachineType::Arm64 => 43620,
             UefiTe_TeHeader_MachineType::Unknown(v) => v
         }

@@ -783,6 +783,16 @@ pub enum MicrosoftPe_CoffHeader_MachineType {
     M32r,
 
     /**
+     * ABI that enables interoperability between native ARM64 and emulated x64 code.
+     */
+    Arm64ec,
+
+    /**
+     * Binary format that allows both native ARM64 and ARM64EC code to coexist in the same file.
+     */
+    Arm64x,
+
+    /**
      * ARM64 little endian
      */
     Arm64,
@@ -821,6 +831,8 @@ impl TryFrom<i64> for MicrosoftPe_CoffHeader_MachineType {
             25188 => Ok(MicrosoftPe_CoffHeader_MachineType::Loongarch64),
             34404 => Ok(MicrosoftPe_CoffHeader_MachineType::Amd64),
             36929 => Ok(MicrosoftPe_CoffHeader_MachineType::M32r),
+            42561 => Ok(MicrosoftPe_CoffHeader_MachineType::Arm64ec),
+            42574 => Ok(MicrosoftPe_CoffHeader_MachineType::Arm64x),
             43620 => Ok(MicrosoftPe_CoffHeader_MachineType::Arm64),
             _ => Ok(MicrosoftPe_CoffHeader_MachineType::Unknown(flag)),
         }
@@ -858,6 +870,8 @@ impl From<&MicrosoftPe_CoffHeader_MachineType> for i64 {
             MicrosoftPe_CoffHeader_MachineType::Loongarch64 => 25188,
             MicrosoftPe_CoffHeader_MachineType::Amd64 => 34404,
             MicrosoftPe_CoffHeader_MachineType::M32r => 36929,
+            MicrosoftPe_CoffHeader_MachineType::Arm64ec => 42561,
+            MicrosoftPe_CoffHeader_MachineType::Arm64x => 42574,
             MicrosoftPe_CoffHeader_MachineType::Arm64 => 43620,
             MicrosoftPe_CoffHeader_MachineType::Unknown(v) => v
         }

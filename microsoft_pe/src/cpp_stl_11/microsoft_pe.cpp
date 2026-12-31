@@ -212,6 +212,8 @@ const std::set<microsoft_pe_t::coff_header_t::machine_type_t> microsoft_pe_t::co
     microsoft_pe_t::coff_header_t::MACHINE_TYPE_LOONGARCH64,
     microsoft_pe_t::coff_header_t::MACHINE_TYPE_AMD64,
     microsoft_pe_t::coff_header_t::MACHINE_TYPE_M32R,
+    microsoft_pe_t::coff_header_t::MACHINE_TYPE_ARM64EC,
+    microsoft_pe_t::coff_header_t::MACHINE_TYPE_ARM64X,
     microsoft_pe_t::coff_header_t::MACHINE_TYPE_ARM64,
 };
 bool microsoft_pe_t::coff_header_t::_is_defined_machine_type_t(microsoft_pe_t::coff_header_t::machine_type_t v) {

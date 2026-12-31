@@ -286,9 +286,11 @@ const (
 	UefiTe_TeHeader_MachineType__Loongarch64 UefiTe_TeHeader_MachineType = 25188
 	UefiTe_TeHeader_MachineType__Amd64 UefiTe_TeHeader_MachineType = 34404
 	UefiTe_TeHeader_MachineType__M32r UefiTe_TeHeader_MachineType = 36929
+	UefiTe_TeHeader_MachineType__Arm64ec UefiTe_TeHeader_MachineType = 42561
+	UefiTe_TeHeader_MachineType__Arm64x UefiTe_TeHeader_MachineType = 42574
 	UefiTe_TeHeader_MachineType__Arm64 UefiTe_TeHeader_MachineType = 43620
 )
-var values_UefiTe_TeHeader_MachineType = map[UefiTe_TeHeader_MachineType]struct{}{0: {}, 332: {}, 358: {}, 361: {}, 388: {}, 418: {}, 419: {}, 422: {}, 424: {}, 448: {}, 450: {}, 452: {}, 467: {}, 496: {}, 497: {}, 512: {}, 614: {}, 644: {}, 870: {}, 1126: {}, 3772: {}, 20530: {}, 20580: {}, 20776: {}, 25138: {}, 25188: {}, 34404: {}, 36929: {}, 43620: {}}
+var values_UefiTe_TeHeader_MachineType = map[UefiTe_TeHeader_MachineType]struct{}{0: {}, 332: {}, 358: {}, 361: {}, 388: {}, 418: {}, 419: {}, 422: {}, 424: {}, 448: {}, 450: {}, 452: {}, 467: {}, 496: {}, 497: {}, 512: {}, 614: {}, 644: {}, 870: {}, 1126: {}, 3772: {}, 20530: {}, 20580: {}, 20776: {}, 25138: {}, 25188: {}, 34404: {}, 36929: {}, 42561: {}, 42574: {}, 43620: {}}
 func (v UefiTe_TeHeader_MachineType) isDefined() bool {
 	_, ok := values_UefiTe_TeHeader_MachineType[v]
 	return ok

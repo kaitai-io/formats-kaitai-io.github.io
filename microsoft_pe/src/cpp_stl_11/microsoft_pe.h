@@ -260,6 +260,8 @@ public:
             MACHINE_TYPE_LOONGARCH64 = 25188,
             MACHINE_TYPE_AMD64 = 34404,
             MACHINE_TYPE_M32R = 36929,
+            MACHINE_TYPE_ARM64EC = 42561,
+            MACHINE_TYPE_ARM64X = 42574,
             MACHINE_TYPE_ARM64 = 43620
         };
         static bool _is_defined_machine_type_t(machine_type_t v);

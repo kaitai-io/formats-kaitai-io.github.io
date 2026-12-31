@@ -212,6 +212,8 @@ namespace Kaitai
                 Loongarch64 = 25188,
                 Amd64 = 34404,
                 M32r = 36929,
+                Arm64ec = 42561,
+                Arm64x = 42574,
                 Arm64 = 43620,
             }
 

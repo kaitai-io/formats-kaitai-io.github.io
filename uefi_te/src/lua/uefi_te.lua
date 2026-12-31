@@ -145,6 +145,8 @@ UefiTe.TeHeader.MachineType = enum.Enum {
   loongarch64 = 25188,
   amd64 = 34404,
   m32r = 36929,
+  arm64ec = 42561,
+  arm64x = 42574,
   arm64 = 43620,
 }
 
